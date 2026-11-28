@@ -49,6 +49,7 @@ import CertificatesAdmin from "./pages/admin/CertificatesAdmin";
 import AnnouncementsAdmin from "./pages/admin/AnnouncementsAdmin";
 import AdminSettings from "./pages/admin/AdminSettings";
 import ImportLegacyStudents from "./pages/admin/ImportLegacyStudents";
+import UpdateImportedStudents from "./pages/admin/UpdateImportedStudents";
 import Mentors from "./pages/admin/Mentors";
 
 const navigation = [
@@ -93,6 +94,11 @@ const navigation = [
       {
         label: "Import Students",
         path: "import-students",
+        icon: UserPlus
+      }, 
+      {
+        label: "Update Students",
+        path: "update-students",
         icon: UserPlus
       },
       {
@@ -435,6 +441,7 @@ export default function AdminPanel() {
 
         <Route path="tasks" element={<TasksAdmin />} />
         <Route path="import-students" element={<ImportLegacyStudents />} />
+        <Route path="update-students" element={<UpdateImportedStudents />} />
         <Route path="mentors" element={<Mentors />} />
         <Route path="learn" element={<LearnAdmin />} />
         <Route path="projects" element={<ProjectsAdmin />} />
