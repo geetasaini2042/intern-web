@@ -51,8 +51,9 @@ const EMPTY_FORM = {
   title: "",
   description: "",
   category: "",
-  program_id: "",
-  batch_id: "",
+  // Empty program_ids = all programs, empty batch_ids = all batches
+  program_ids: [],
+  batch_ids: [],
   order: 1,
   status: "active",
   assignment: {
@@ -83,6 +84,27 @@ const isValidUrlOrPath = (url) => {
   if (!url) return true;
   const trimmed = String(url).trim();
   return /^https?:\/\/.+/i.test(trimmed) || (/^\//.test(trimmed) && !/^\/\//.test(trimmed));
+};
+
+const idOf = (value) =>
+  value && typeof value === "object" ? String(getId(value) || "") : String(value || "");
+
+// A module can belong to many (program, batch) pairs.
+// Empty program_id / batch_id inside a target means "all".
+const getItemTargets = (item) => {
+  if (Array.isArray(item?.targets) && item.targets.length) {
+    return item.targets.map((t) => ({
+      program_id: idOf(t.program_id),
+      batch_id: idOf(t.batch_id)
+    }));
+  }
+
+  return [
+    {
+      program_id: idOf(item?.program_id || item?.programId || item?.program),
+      batch_id: idOf(item?.batch_id || item?.batchId || item?.batch)
+    }
+  ];
 };
 
 /* ----------------------------------
@@ -297,7 +319,7 @@ export default function LearnAdmin() {
         apiGet("/admin/batches")
       ]);
 
-      setModules(   sortByOrder(normalizeList(learnRes, ["modules", "materials"])) );
+      setModules(sortByOrder(normalizeList(learnRes, ["modules", "materials"])));
       setPrograms(normalizeList(programRes, ["programs"]));
       setBatches(normalizeList(batchRes, ["batches"]));
     } catch (err) {
@@ -309,11 +331,6 @@ export default function LearnAdmin() {
 
   const getProgramId = (item) => {
     const val = item?.program_id || item?.programId || item?.program || "";
-    return typeof val === "object" ? String(getId(val)) : String(val || "");
-  };
-
-  const getBatchId = (item) => {
-    const val = item?.batch_id || item?.batchId || item?.batch || "";
     return typeof val === "object" ? String(getId(val)) : String(val || "");
   };
 
@@ -329,6 +346,15 @@ export default function LearnAdmin() {
     return batch?.name || batch?.title || "All Batches";
   };
 
+  // Unique names across all targets of a module
+  const getItemProgramNames = (item) => [
+    ...new Set(getItemTargets(item).map((t) => getProgramName(t.program_id)))
+  ];
+
+  const getItemBatchNames = (item) => [
+    ...new Set(getItemTargets(item).map((t) => getBatchName(t.batch_id)))
+  ];
+
   const getBatchesForProgram = (progId) => {
     if (!progId) return batches;
     return batches.filter((batch) => {
@@ -339,14 +365,20 @@ export default function LearnAdmin() {
 
   const filteredModules = modules.filter((item) => {
     const q = search.trim().toLowerCase();
+    const targets = getItemTargets(item);
+
     const matchesSearch =
       !q ||
       getTitle(item).toLowerCase().includes(q) ||
       (item.description || "").toLowerCase().includes(q) ||
       (item.category || "").toLowerCase().includes(q);
 
-    const matchesProgram = !programFilter || getProgramId(item) === String(programFilter);
-    const matchesBatch = !batchFilter || getBatchId(item) === String(batchFilter);
+    const matchesProgram =
+      !programFilter ||
+      targets.some((t) => String(t.program_id) === String(programFilter));
+    const matchesBatch =
+      !batchFilter ||
+      targets.some((t) => String(t.batch_id) === String(batchFilter));
     const itemStatus = String(item.status || (item.is_active === false ? "inactive" : "active")).toLowerCase();
     const matchesStatus = !statusFilter || itemStatus === statusFilter;
 
@@ -381,6 +413,8 @@ export default function LearnAdmin() {
     setEditing(null);
     setForm({
       ...EMPTY_FORM,
+      program_ids: [],
+      batch_ids: [],
       order: modules.length + 1,
       lessons
     });
@@ -392,14 +426,15 @@ export default function LearnAdmin() {
 
   const openEdit = (item) => {
     const lessons = extractLegacyLessons(item);
+    const targets = getItemTargets(item);
 
     setEditing(item);
     setForm({
       title: item.title || item.name || "",
       description: item.description || item.subtitle || "",
       category: item.category || item.skill || item.material_type || "",
-      program_id: getProgramId(item),
-      batch_id: getBatchId(item),
+      program_ids: [...new Set(targets.map((t) => t.program_id).filter(Boolean))],
+      batch_ids: [...new Set(targets.map((t) => t.batch_id).filter(Boolean))],
       order: Number(item.order) || 1,
       status: item.status || (item.is_active === false ? "inactive" : "active"),
       assignment: {
@@ -424,9 +459,58 @@ export default function LearnAdmin() {
     const { name, value } = e.target;
     setForm((prev) => ({
       ...prev,
-      [name]: name === "order" ? Number(value) || 0 : value,
-      ...(name === "program_id" ? { batch_id: "" } : {})
+      [name]: name === "order" ? Number(value) || 0 : value
     }));
+  };
+
+  // ---- Program / Batch multi-select ----
+
+  const toggleProgram = (programId) => {
+    const pid = String(programId);
+
+    setForm((prev) => {
+      if (prev.program_ids.includes(pid)) {
+        const programBatchIds = batches
+          .filter((b) => getProgramId(b) === pid)
+          .map((b) => String(getId(b)));
+
+        return {
+          ...prev,
+          program_ids: prev.program_ids.filter((x) => x !== pid),
+          batch_ids: prev.batch_ids.filter((x) => !programBatchIds.includes(x))
+        };
+      }
+
+      return { ...prev, program_ids: [...prev.program_ids, pid] };
+    });
+  };
+
+  const toggleBatch = (batchId) => {
+    const bid = String(batchId);
+
+    setForm((prev) => ({
+      ...prev,
+      batch_ids: prev.batch_ids.includes(bid)
+        ? prev.batch_ids.filter((x) => x !== bid)
+        : [...prev.batch_ids, bid]
+    }));
+  };
+
+  const toggleAllBatches = (programId) => {
+    const ids = batches
+      .filter((b) => !programId || getProgramId(b) === String(programId))
+      .map((b) => String(getId(b)));
+
+    setForm((prev) => {
+      const allSelected = ids.length > 0 && ids.every((id) => prev.batch_ids.includes(id));
+
+      return {
+        ...prev,
+        batch_ids: allSelected
+          ? prev.batch_ids.filter((x) => !ids.includes(x))
+          : [...new Set([...prev.batch_ids, ...ids])]
+      };
+    });
   };
 
   const handleAssignmentChange = (field, value) => {
@@ -600,6 +684,30 @@ export default function LearnAdmin() {
      SAVE / DELETE
   ---------------------------------- */
 
+  const buildTargets = () => {
+    // every selected batch -> its own (program, batch) target
+    const batchTargets = form.batch_ids.map((batchId) => {
+      const batch = batches.find((b) => String(getId(b)) === String(batchId));
+
+      return {
+        program_id: getProgramId(batch) || null,
+        batch_id: String(batchId)
+      };
+    });
+
+    const coveredPrograms = new Set(batchTargets.map((t) => t.program_id));
+
+    // programs selected without any batch -> whole program (all batches)
+    const programOnly = form.program_ids
+      .filter((pid) => !coveredPrograms.has(pid))
+      .map((pid) => ({ program_id: pid, batch_id: null }));
+
+    const targets = [...batchTargets, ...programOnly];
+
+    // nothing selected -> all programs / all batches
+    return targets.length ? targets : [{ program_id: null, batch_id: null }];
+  };
+
   const handleSave = async (e) => {
     e.preventDefault();
 
@@ -649,12 +757,15 @@ export default function LearnAdmin() {
       form.assignment.url.trim() ||
       form.assignment.task_id.trim();
 
+    const targets = buildTargets();
+
     const payload = {
       title: form.title.trim(),
       description: form.description.trim(),
       category: form.category.trim(),
-      program_id: form.program_id || null,
-      batch_id: form.batch_id || null,
+      targets,
+      program_id: targets[0].program_id,
+      batch_id: targets[0].batch_id,
       order: Number(form.order) || 1,
       status: form.status,
       is_active: form.status === "active",
@@ -675,7 +786,7 @@ export default function LearnAdmin() {
     try {
       if (editing) {
         await apiPut(`/admin/learn/${getId(editing)}`, payload);
-        setNotice("Learning module updated successfully.");
+        setNotice("Learning module updated successfully for all selected batches.");
       } else {
         await apiPost("/admin/learn", payload);
         setNotice("Learning module created successfully.");
@@ -708,6 +819,15 @@ export default function LearnAdmin() {
   /* ----------------------------------
      RENDER
   ---------------------------------- */
+
+  // Groups shown in the batch picker
+  const batchGroups = form.program_ids.length
+    ? form.program_ids.map((pid) => ({
+        pid,
+        name: getProgramName(pid),
+        items: batches.filter((b) => getProgramId(b) === pid)
+      }))
+    : [{ pid: "", name: "All programs", items: batches }];
 
   return (
     <div className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8">
@@ -877,11 +997,11 @@ export default function LearnAdmin() {
                             {Array.isArray(item.lessons) ? item.lessons.length : 1} Lessons
                           </span>
                         </td>
-                        <td className="px-5 py-4 text-sm text-slate-600">
-                          {getProgramName(getProgramId(item))}
+                        <td className="px-5 py-4">
+                          <ChipList items={getItemProgramNames(item)} />
                         </td>
-                        <td className="px-5 py-4 text-sm text-slate-600">
-                          {getBatchName(getBatchId(item))}
+                        <td className="px-5 py-4">
+                          <ChipList items={getItemBatchNames(item)} />
                         </td>
                         <td className="px-5 py-4">
                           <StatusBadge
@@ -921,7 +1041,7 @@ export default function LearnAdmin() {
                     <div>
                       <h3 className="font-semibold text-slate-900">{getTitle(item)}</h3>
                       <p className="mt-1 text-xs text-indigo-600">
-                        {getProgramName(getProgramId(item))} · {getBatchName(getBatchId(item))}
+                        {getItemProgramNames(item).join(", ")} · {getItemBatchNames(item).join(", ")}
                       </p>
                     </div>
                     <StatusBadge
@@ -1063,42 +1183,92 @@ export default function LearnAdmin() {
                       />
                     </div>
 
-                    <div>
+                    {/* Programs (multi) */}
+                    <div className="sm:col-span-2">
                       <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                        Program
+                        Programs{" "}
+                        <span className="font-normal text-slate-400">
+                          (none selected = all programs)
+                        </span>
                       </label>
-                      <select
-                        name="program_id"
-                        value={form.program_id}
-                        onChange={handleFieldChange}
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400"
-                      >
-                        <option value="">All Programs</option>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         {programs.map((program) => (
-                          <option key={getId(program)} value={getId(program)}>
-                            {program.name || program.title}
-                          </option>
+                          <PickItem
+                            key={getId(program)}
+                            checked={form.program_ids.includes(String(getId(program)))}
+                            onChange={() => toggleProgram(getId(program))}
+                            label={program.name || program.title}
+                          />
                         ))}
-                      </select>
+                      </div>
                     </div>
 
-                    <div>
+                    {/* Batches (multi) */}
+                    <div className="sm:col-span-2">
                       <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                        Batch
+                        Batches{" "}
+                        <span className="font-normal text-slate-400">
+                          (none selected = all batches of the selected program)
+                        </span>
                       </label>
-                      <select
-                        name="batch_id"
-                        value={form.batch_id}
-                        onChange={handleFieldChange}
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400"
-                      >
-                        <option value="">All Batches</option>
-                        {getBatchesForProgram(form.program_id).map((batch) => (
-                          <option key={getId(batch)} value={getId(batch)}>
-                            {batch.name || batch.title}
-                          </option>
-                        ))}
-                      </select>
+
+                      <div className="space-y-3">
+                        {batchGroups.map((group) => {
+                          const allSelected =
+                            group.items.length > 0 &&
+                            group.items.every((b) =>
+                              form.batch_ids.includes(String(getId(b)))
+                            );
+
+                          return (
+                            <div
+                              key={group.pid || "all"}
+                              className="rounded-xl border border-slate-200 bg-slate-50 p-3"
+                            >
+                              <div className="mb-2 flex items-center justify-between">
+                                <span className="text-sm font-semibold text-slate-800">
+                                  {group.name}
+                                </span>
+
+                                {group.items.length > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleAllBatches(group.pid)}
+                                    className="text-xs font-medium text-indigo-600 hover:text-indigo-800"
+                                  >
+                                    {allSelected ? "Clear all" : "Select all"}
+                                  </button>
+                                )}
+                              </div>
+
+                              {group.items.length === 0 ? (
+                                <p className="text-xs text-slate-500">
+                                  No batches in this program.
+                                </p>
+                              ) : (
+                                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                  {group.items.map((batch) => (
+                                    <PickItem
+                                      key={getId(batch)}
+                                      checked={form.batch_ids.includes(String(getId(batch)))}
+                                      onChange={() => toggleBatch(getId(batch))}
+                                      label={batch.name || batch.title}
+                                    />
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <p className="mt-2 text-xs text-slate-500">
+                        {form.batch_ids.length > 0
+                          ? `${form.batch_ids.length} batch(es) selected. Any edit will be applied to all of them together.`
+                          : form.program_ids.length > 0
+                          ? "Module will be visible to all batches of the selected program(s)."
+                          : "Module will be visible to all programs and batches."}
+                      </p>
                     </div>
 
                     <div>
@@ -1467,7 +1637,11 @@ export default function LearnAdmin() {
           <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
             <h3 className="text-base font-bold text-slate-900">Delete Module</h3>
             <p className="mt-2 text-sm text-slate-600">
-              Are you sure you want to delete "{getTitle(deleteTarget)}"?
+              Are you sure you want to delete "{getTitle(deleteTarget)}"
+              {getItemTargets(deleteTarget).length > 1
+                ? ` from all ${getItemTargets(deleteTarget).length} program/batch assignments`
+                : ""}
+              ?
             </p>
             <div className="mt-5 flex justify-end gap-2">
               <button
@@ -1915,6 +2089,39 @@ function BlockEditor({
 /* ----------------------------------
    SMALL COMPONENTS
 ---------------------------------- */
+
+function PickItem({ checked, onChange, label }) {
+  return (
+    <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-white p-3">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={onChange}
+        className="mt-0.5 h-4 w-4 accent-indigo-600"
+      />
+      <span className="text-sm text-slate-700">{label}</span>
+    </label>
+  );
+}
+
+function ChipList({ items }) {
+  if (!items || items.length === 0) {
+    return <span className="text-sm text-slate-400">—</span>;
+  }
+
+  return (
+    <div className="flex max-w-[220px] flex-wrap gap-1">
+      {items.map((item) => (
+        <span
+          key={item}
+          className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-700"
+        >
+          {item}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 function StatCard({ title, value, color }) {
   const colors = {
