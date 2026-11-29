@@ -1,10 +1,10 @@
-
 import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   apiGet,
   apiPut,
-  apiPost
+  apiPost,
+  BASE_API
 } from "../../lib/api";
 
 import {
@@ -32,6 +32,8 @@ import {
   ShieldCheck,
   Activity,
   FileText,
+  Upload,
+  Image as ImageIcon,
   X
 } from "lucide-react";
 
@@ -136,6 +138,12 @@ function normalizeStudent(data) {
       data.college ||
       data.college_name ||
       data.university ||
+      "",
+
+    college_logo:
+      data.college_logo ||
+      data.university_logo ||
+      data.logo ||
       "",
 
     department:
@@ -296,9 +304,9 @@ function InfoItem({ icon: Icon, label, value }) {
           {label}
         </p>
 
-        <p className="mt-1 break-words text-sm font-medium text-slate-700">
+        <div className="mt-1 break-words text-sm font-medium text-slate-700">
           {value || "—"}
-        </p>
+        </div>
       </div>
     </div>
   );
@@ -348,6 +356,8 @@ function EditStudentModal({
   const [programs, setPrograms] = useState([]);
   const [batches, setBatches] = useState([]);
   const [loadingOptions, setLoadingOptions] = useState(false);
+  const [logoFile, setLogoFile] = useState(null);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -359,12 +369,15 @@ function EditStudentModal({
       phone: student.phone || "",
       enrollment_id: student.enrollment_id || "",
       college: student.college || "",
+      college_logo: student.college_logo || "",
       department: student.department || "",
       program_id: student.program_id || "",
       batch_id: student.batch_id || "",
       status: student.status || "active"
     });
 
+    setLogoFile(null);
+    setUploadingLogo(false);
     setError("");
   }, [student]);
 
@@ -430,6 +443,66 @@ function EditStudentModal({
     }));
   };
 
+  const handleLogoUpload = async () => {
+    if (!logoFile) {
+      setError("Please select a logo image first.");
+      return;
+    }
+
+    setUploadingLogo(true);
+    setError("");
+
+    try {
+      const formData = new FormData();
+      formData.append("image", logoFile);
+
+      const token =
+        localStorage.getItem("token") ||
+        localStorage.getItem("admin_token") ||
+        localStorage.getItem("access_token") ||
+        "";
+
+      const headers = {};
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+
+      const baseUrl = String(BASE_API || "").replace(/\/$/, "");
+      const response = await fetch(`${baseUrl}/files/upload-hdimage`, {
+        method: "POST",
+        headers,
+        body: formData
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result?.detail || result?.message || "Logo upload failed."
+        );
+      }
+
+      const uploadedUrl =
+        result?.public_url ||
+        result?.url ||
+        result?.data?.public_url ||
+        result?.data?.url ||
+        "";
+
+      if (!uploadedUrl) {
+        throw new Error("Server did not return image URL.");
+      }
+
+      change("college_logo", uploadedUrl);
+      setLogoFile(null);
+    } catch (err) {
+      console.error("Logo upload failed:", err);
+      setError(err.message || "Unable to upload logo.");
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
+
   const selectedBatches = batches.filter(
     (batch) =>
       getBatchProgramId(batch) === String(form.program_id || "")
@@ -443,7 +516,7 @@ function EditStudentModal({
     ["email", "Email", "email"],
     ["phone", "Phone", "tel"],
     ["enrollment_id", "Enrollment ID", "text"],
-    ["college", "College", "text"],
+    ["college", "College / University", "text"],
     ["department", "Department / Course", "text"]
   ];
 
@@ -545,6 +618,87 @@ function EditStudentModal({
                   />
                 </div>
               ))}
+
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-xs font-semibold text-slate-600">
+                  University / College Logo (PNG)
+                </label>
+
+                <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <input
+                      type="url"
+                      value={form.college_logo || ""}
+                      onChange={(event) =>
+                        change("college_logo", event.target.value)
+                      }
+                      placeholder="Paste logo URL directly or upload PNG below"
+                      className={`${fieldClass} bg-white`}
+                    />
+
+                    {form.college_logo && (
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-1">
+                        <img
+                          src={form.college_logo}
+                          alt="College Logo"
+                          className="h-full w-full object-contain"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
+                      <ImageIcon size={15} className="text-blue-600" />
+                      <span>
+                        {logoFile ? logoFile.name : "Select Logo PNG"}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={(event) => {
+                          const file = event.target.files?.[0] || null;
+                          setLogoFile(file);
+                          setError("");
+                        }}
+                        className="hidden"
+                      />
+                    </label>
+
+                    {logoFile && (
+                      <button
+                        type="button"
+                        onClick={handleLogoUpload}
+                        disabled={uploadingLogo}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+                      >
+                        {uploadingLogo ? (
+                          <>
+                            <Loader2 size={14} className="animate-spin" />
+                            Uploading...
+                          </>
+                        ) : (
+                          <>
+                            <Upload size={14} />
+                            Upload
+                          </>
+                        )}
+                      </button>
+                    )}
+
+                    {logoFile && !uploadingLogo && (
+                      <button
+                        type="button"
+                        onClick={() => setLogoFile(null)}
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-600"
+                        title="Remove selected file"
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
 
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-slate-600">
@@ -655,7 +809,7 @@ function EditStudentModal({
 
             <button
               type="submit"
-              disabled={saving || loadingOptions}
+              disabled={saving || loadingOptions || uploadingLogo}
               className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
             >
               {saving && (
@@ -1494,6 +1648,7 @@ export default function StudentDetails() {
         phone: form.phone,
         enrollment_id: form.enrollment_id,
         college: form.college,
+        college_logo: form.college_logo,
         department: form.department,
         program_id: form.program_id,
         batch_id: form.batch_id,
@@ -1712,7 +1867,18 @@ export default function StudentDetails() {
             <InfoItem
               icon={Building2}
               label="College"
-              value={student.college}
+              value={
+                <div className="flex items-center gap-2">
+                  {student.college_logo && (
+                    <img
+                      src={student.college_logo}
+                      alt={student.college || "College Logo"}
+                      className="h-6 w-6 shrink-0 rounded object-contain"
+                    />
+                  )}
+                  <span>{student.college || "—"}</span>
+                </div>
+              }
             />
           </div>
         </div>
