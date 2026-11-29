@@ -1,7 +1,6 @@
 export const API_BASE = "https://internapi.singodiyatechnologies.tech";
-// export const API_BASE = "http://0.0.0.0:8000";
-
 export const API = API_BASE;
+export const BASE_API = API_BASE;
 
 const getAdminToken = () =>
   localStorage.getItem("admin_token") || "";
