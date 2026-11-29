@@ -3,7 +3,8 @@ import { useNavigate } from "react-router-dom";
 import {
   apiGet,
   apiPost,
-  apiPut
+  apiPut,
+  BASE_API
 } from "../../lib/api";
 
 import {
@@ -23,14 +24,12 @@ import {
   ChevronLeft,
   ChevronRight,
   X,
-  Mail,
-  Phone,
-  Calendar,
-  Building2,
   Layers,
   Loader2,
   AlertCircle,
-  CheckCircle2
+  CheckCircle2,
+  Upload,
+  Image as ImageIcon
 } from "lucide-react";
 
 const INITIAL_FORM = {
@@ -39,9 +38,10 @@ const INITIAL_FORM = {
   phone: "",
   enrollment_id: "",
   college: "",
+  college_logo: "",
   department: "",
-  internship_program: "",
-  batch: "",
+  program_id: "",
+  batch_id: "",
   status: "active"
 };
 
@@ -68,8 +68,13 @@ const STATUS_CONFIG = {
   }
 };
 
-function getArray(response) {
+function getArray(response, keys = []) {
   if (Array.isArray(response)) return response;
+
+  for (const key of keys) {
+    if (Array.isArray(response?.[key])) return response[key];
+    if (Array.isArray(response?.data?.[key])) return response.data[key];
+  }
 
   return (
     response?.students ||
@@ -78,6 +83,35 @@ function getArray(response) {
     response?.data?.items ||
     response?.data ||
     []
+  );
+}
+
+function getItemId(item) {
+  return String(
+    item?.id ||
+    item?._id ||
+    item?.program_id ||
+    item?.batch_id ||
+    ""
+  );
+}
+
+function getItemName(item) {
+  return (
+    item?.name ||
+    item?.title ||
+    item?.program_name ||
+    item?.batch_name ||
+    "Untitled"
+  );
+}
+
+function getBatchProgramId(batch) {
+  return String(
+    batch?.program_id ||
+    batch?.program?._id ||
+    batch?.program?.id ||
+    ""
   );
 }
 
@@ -109,20 +143,38 @@ function normalizeStudent(student) {
       student.college_name ||
       student.university ||
       "",
+    college_logo:
+      student.college_logo ||
+      student.university_logo ||
+      student.logo ||
+      "",
     department:
       student.department ||
       student.branch ||
       student.course ||
       "",
+    program_id: String(
+      student.program_id ||
+      student.program?._id ||
+      student.program?.id ||
+      ""
+    ),
+    batch_id: String(
+      student.batch_id ||
+      student.batch?._id ||
+      student.batch?.id ||
+      ""
+    ),
     internship_program:
       student.internship_program ||
       student.program_name ||
-      student.program ||
+      student.program?.name ||
+      (typeof student.program === "string" ? student.program : "") ||
       "",
     batch:
       student.batch_name ||
-      student.batch ||
-      student.batch_id ||
+      student.batch?.name ||
+      (typeof student.batch === "string" ? student.batch : "") ||
       "",
     status: String(student.status || student.account_status || "active")
       .toLowerCase(),
@@ -213,25 +265,86 @@ function StudentModal({
   student
 }) {
   const [form, setForm] = useState(INITIAL_FORM);
+  const [programs, setPrograms] = useState([]);
+  const [batches, setBatches] = useState([]);
+  const [loadingOptions, setLoadingOptions] = useState(false);
+  const [logoFile, setLogoFile] = useState(null);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (open) {
-      setForm(student ? {
-        full_name: student.full_name || "",
-        email: student.email || "",
-        phone: student.phone || "",
-        enrollment_id: student.enrollment_id || "",
-        college: student.college || "",
-        department: student.department || "",
-        internship_program: student.internship_program || "",
-        batch: student.batch || "",
-        status: student.status || "active"
-      } : INITIAL_FORM);
+    if (!open) return;
 
-      setError("");
-    }
+    setForm(
+      student
+        ? {
+            full_name: student.full_name || "",
+            email: student.email || "",
+            phone: student.phone || "",
+            enrollment_id: student.enrollment_id || "",
+            college: student.college || "",
+            college_logo: student.college_logo || "",
+            department: student.department || "",
+            program_id: student.program_id || "",
+            batch_id: student.batch_id || "",
+            status: student.status || "active"
+          }
+        : INITIAL_FORM
+    );
+
+    setLogoFile(null);
+    setUploadingLogo(false);
+    setError("");
   }, [open, student]);
+
+  useEffect(() => {
+    if (!open) return;
+
+    let cancelled = false;
+
+    const loadOptions = async () => {
+      setLoadingOptions(true);
+
+      try {
+        const [programResponse, batchResponse] = await Promise.all([
+          apiGet("/admin/programs"),
+          apiGet("/admin/batches")
+        ]);
+
+        if (cancelled) return;
+
+        const programList = getArray(programResponse, [
+          "programs",
+          "items",
+          "results"
+        ]);
+
+        const batchList = getArray(batchResponse, [
+          "batches",
+          "items",
+          "results"
+        ]);
+
+        setPrograms(programList);
+        setBatches(batchList);
+      } catch (err) {
+        console.error("Program and Batch loading failed:", err);
+        if (!cancelled) {
+          setError("Unable to load Programs and Batches. Please try again.");
+        }
+      } finally {
+        if (!cancelled) {
+          setLoadingOptions(false);
+        }
+      }
+    };
+
+    loadOptions();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
 
   if (!open) return null;
 
@@ -242,8 +355,73 @@ function StudentModal({
     }));
   };
 
+  const handleLogoUpload = async () => {
+    if (!logoFile) {
+      setError("Please select a logo image first.");
+      return;
+    }
+
+    setUploadingLogo(true);
+    setError("");
+
+    try {
+      const formData = new FormData();
+      formData.append("image", logoFile);
+
+      const token =
+        localStorage.getItem("token") ||
+        localStorage.getItem("admin_token") ||
+        localStorage.getItem("access_token") ||
+        "";
+
+      const headers = {};
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+
+      const baseUrl = String(BASE_API || "").replace(/\/$/, "");
+      const response = await fetch(`${baseUrl}/files/upload-hdimage`, {
+        method: "POST",
+        headers,
+        body: formData
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result?.detail || result?.message || "Logo upload failed."
+        );
+      }
+
+      const uploadedUrl =
+        result?.public_url ||
+        result?.url ||
+        result?.data?.public_url ||
+        result?.data?.url ||
+        "";
+
+      if (!uploadedUrl) {
+        throw new Error("Server did not return image URL.");
+      }
+
+      update("college_logo", uploadedUrl);
+      setLogoFile(null);
+    } catch (err) {
+      console.error("Logo upload failed:", err);
+      setError(err?.message || "Unable to upload logo.");
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
+
+  const selectedBatches = batches.filter(
+    (batch) => getBatchProgramId(batch) === String(form.program_id || "")
+  );
+
   const submit = async (event) => {
     event.preventDefault();
+    setError("");
 
     if (!form.full_name.trim()) {
       setError("Student name is required.");
@@ -255,20 +433,70 @@ function StudentModal({
       return;
     }
 
-    setError("");
+    if (!form.program_id) {
+      setError("Please select a Program.");
+      return;
+    }
+
+    if (!form.batch_id) {
+      setError("Please select a Batch.");
+      return;
+    }
+
+    const selectedProgram = programs.find(
+      (item) => getItemId(item) === String(form.program_id)
+    );
+
+    const selectedBatch = batches.find(
+      (item) => getItemId(item) === String(form.batch_id)
+    );
+
+    if (!selectedProgram || !selectedBatch) {
+      setError("Invalid Program or Batch selection.");
+      return;
+    }
+
+    if (getBatchProgramId(selectedBatch) !== String(form.program_id)) {
+      setError("Selected Batch does not belong to this Program.");
+      return;
+    }
 
     try {
-      await onSave(form);
+      await onSave({
+        full_name: form.full_name,
+        email: form.email,
+        phone: form.phone,
+        enrollment_id: form.enrollment_id,
+        college: form.college,
+        college_logo: form.college_logo,
+        university_logo: form.college_logo,
+        department: form.department,
+        program_id: form.program_id,
+        batch_id: form.batch_id,
+        internship_program: getItemName(selectedProgram),
+        batch: getItemName(selectedBatch),
+        batch_name: getItemName(selectedBatch),
+        status: form.status
+      });
     } catch (err) {
       setError(err?.message || "Unable to save student.");
     }
   };
 
   const inputClass =
-    "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10";
+    "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 disabled:cursor-not-allowed disabled:bg-slate-50";
 
   const labelClass =
     "mb-1.5 block text-xs font-semibold text-slate-600";
+
+  const fields = [
+    ["full_name", "Full Name *", "text", "Enter student's full name", true],
+    ["email", "Email Address *", "email", "student@example.com", true],
+    ["phone", "Phone Number", "tel", "+91", false],
+    ["enrollment_id", "Enrollment / Roll Number", "text", "Enrollment number", false],
+    ["college", "College / University", "text", "College name", false],
+    ["department", "Department / Course", "text", "B.Sc., BCA, etc.", false]
+  ];
 
   return (
     <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/50 p-0 backdrop-blur-sm sm:items-center sm:p-4">
@@ -284,6 +512,7 @@ function StudentModal({
           </div>
 
           <button
+            type="button"
             onClick={onClose}
             className="rounded-xl p-2 text-slate-500 hover:bg-slate-100"
           >
@@ -295,105 +524,183 @@ function StudentModal({
           <div className="max-h-[calc(92vh-140px)] overflow-y-auto p-5 sm:p-6">
             {error && (
               <div className="mb-4 flex items-center gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-700">
-                <AlertCircle size={16} />
+                <AlertCircle size={16} className="shrink-0" />
                 {error}
               </div>
             )}
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {fields.map(([key, label, type, placeholder, isRequired]) => (
+                <div key={key}>
+                  <label className={labelClass}>{label}</label>
+                  <input
+                    type={type}
+                    className={inputClass}
+                    value={form[key] || ""}
+                    onChange={(e) => update(key, e.target.value)}
+                    placeholder={placeholder}
+                    required={isRequired}
+                  />
+                </div>
+              ))}
+
               <div className="sm:col-span-2">
-                <label className={labelClass}>Full Name *</label>
-                <input
-                  className={inputClass}
-                  value={form.full_name}
-                  onChange={(e) => update("full_name", e.target.value)}
-                  placeholder="Enter student's full name"
-                  required
-                />
+                <label className={labelClass}>
+                  University / College Logo (PNG)
+                </label>
+
+                <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <input
+                      type="url"
+                      value={form.college_logo || ""}
+                      onChange={(e) => update("college_logo", e.target.value)}
+                      placeholder="Paste logo URL directly or upload PNG below"
+                      className={inputClass}
+                    />
+
+                    {form.college_logo && (
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-1">
+                        <img
+                          src={form.college_logo}
+                          alt="College Logo"
+                          className="h-full w-full object-contain"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
+                      <ImageIcon size={15} className="text-blue-600" />
+                      <span>
+                        {logoFile ? logoFile.name : "Select Logo PNG"}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0] || null;
+                          setLogoFile(file);
+                          setError("");
+                        }}
+                        className="hidden"
+                      />
+                    </label>
+
+                    {logoFile && (
+                      <button
+                        type="button"
+                        onClick={handleLogoUpload}
+                        disabled={uploadingLogo}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+                      >
+                        {uploadingLogo ? (
+                          <>
+                            <Loader2 size={14} className="animate-spin" />
+                            Uploading...
+                          </>
+                        ) : (
+                          <>
+                            <Upload size={14} />
+                            Upload
+                          </>
+                        )}
+                      </button>
+                    )}
+
+                    {logoFile && !uploadingLogo && (
+                      <button
+                        type="button"
+                        onClick={() => setLogoFile(null)}
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-600"
+                        title="Remove selected file"
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
 
               <div>
-                <label className={labelClass}>Email Address *</label>
-                <input
-                  type="email"
+                <label className={labelClass}>Internship Program *</label>
+                <select
+                  value={form.program_id || ""}
+                  disabled={loadingOptions}
+                  onChange={(e) => {
+                    const programId = e.target.value;
+                    setForm((previous) => ({
+                      ...previous,
+                      program_id: programId,
+                      batch_id: ""
+                    }));
+                  }}
                   className={inputClass}
-                  value={form.email}
-                  onChange={(e) => update("email", e.target.value)}
-                  placeholder="student@example.com"
-                  required
-                />
+                >
+                  <option value="">
+                    {loadingOptions
+                      ? "Loading Programs..."
+                      : "Select Program"}
+                  </option>
+
+                  {programs.map((program) => (
+                    <option
+                      key={getItemId(program)}
+                      value={getItemId(program)}
+                    >
+                      {getItemName(program)}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>
-                <label className={labelClass}>Phone Number</label>
-                <input
+                <label className={labelClass}>Batch *</label>
+                <select
+                  value={form.batch_id || ""}
+                  disabled={!form.program_id || loadingOptions}
+                  onChange={(e) => update("batch_id", e.target.value)}
                   className={inputClass}
-                  value={form.phone}
-                  onChange={(e) => update("phone", e.target.value)}
-                  placeholder="+91"
-                />
-              </div>
+                >
+                  <option value="">
+                    {!form.program_id
+                      ? "Select Program First"
+                      : loadingOptions
+                      ? "Loading Batches..."
+                      : "Select Batch"}
+                  </option>
 
-              <div>
-                <label className={labelClass}>Enrollment / Roll Number</label>
-                <input
-                  className={inputClass}
-                  value={form.enrollment_id}
-                  onChange={(e) => update("enrollment_id", e.target.value)}
-                  placeholder="Enrollment number"
-                />
-              </div>
+                  {selectedBatches.map((batch) => (
+                    <option
+                      key={getItemId(batch)}
+                      value={getItemId(batch)}
+                    >
+                      {getItemName(batch)}
+                    </option>
+                  ))}
+                </select>
 
-              <div>
-                <label className={labelClass}>College / University</label>
-                <input
-                  className={inputClass}
-                  value={form.college}
-                  onChange={(e) => update("college", e.target.value)}
-                  placeholder="College name"
-                />
-              </div>
-
-              <div>
-                <label className={labelClass}>Department / Course</label>
-                <input
-                  className={inputClass}
-                  value={form.department}
-                  onChange={(e) => update("department", e.target.value)}
-                  placeholder="B.Sc., BCA, etc."
-                />
-              </div>
-
-              <div>
-                <label className={labelClass}>Internship Program</label>
-                <input
-                  className={inputClass}
-                  value={form.internship_program}
-                  onChange={(e) => update("internship_program", e.target.value)}
-                  placeholder="120 Hours NEP Internship"
-                />
-              </div>
-
-              <div>
-                <label className={labelClass}>Batch</label>
-                <input
-                  className={inputClass}
-                  value={form.batch}
-                  onChange={(e) => update("batch", e.target.value)}
-                  placeholder="NEP-2026-A"
-                />
+                {form.program_id &&
+                  !loadingOptions &&
+                  selectedBatches.length === 0 && (
+                    <p className="mt-1.5 text-xs text-amber-600">
+                      No batches available for this Program.
+                    </p>
+                  )}
               </div>
 
               <div>
                 <label className={labelClass}>Account Status</label>
                 <select
                   className={inputClass}
-                  value={form.status}
+                  value={form.status || "active"}
                   onChange={(e) => update("status", e.target.value)}
                 >
                   <option value="active">Active</option>
                   <option value="inactive">Inactive</option>
                   <option value="suspended">Suspended</option>
+                  <option value="completed">Completed</option>
                 </select>
               </div>
             </div>
@@ -410,7 +717,7 @@ function StudentModal({
 
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || loadingOptions || uploadingLogo}
               className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
             >
               {saving && <Loader2 size={16} className="animate-spin" />}
@@ -855,7 +1162,6 @@ export default function Students() {
 
   return (
     <div className="space-y-6">
-      {/* Toast */}
       {toast && (
         <div className="fixed right-4 top-20 z-[120] flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm text-white shadow-xl">
           <CheckCircle2 size={17} className="text-emerald-400" />
@@ -863,7 +1169,6 @@ export default function Students() {
         </div>
       )}
 
-      {/* Page intro */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
@@ -894,7 +1199,6 @@ export default function Students() {
         </div>
       </div>
 
-      {/* Stats */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           title="Total Students"
@@ -929,9 +1233,7 @@ export default function Students() {
         />
       </div>
 
-      {/* Main card */}
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        {/* Filters */}
         <div className="border-b border-slate-100 p-4 sm:p-5">
           <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
             <div className="relative flex-1">
@@ -1027,7 +1329,6 @@ export default function Students() {
           </div>
         </div>
 
-        {/* Error */}
         {loadError && (
           <div className="m-4 flex flex-col gap-3 rounded-xl border border-red-100 bg-red-50 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-2 text-sm text-red-700">
@@ -1047,7 +1348,6 @@ export default function Students() {
           </div>
         )}
 
-        {/* Loading */}
         {loading ? (
           <div className="flex min-h-[300px] flex-col items-center justify-center gap-3">
             <Loader2 size={28} className="animate-spin text-blue-600" />
@@ -1055,7 +1355,6 @@ export default function Students() {
           </div>
         ) : (
           <>
-            {/* Desktop table */}
             <div className="hidden overflow-x-auto lg:block">
               <table className="w-full min-w-[950px]">
                 <thead>
@@ -1130,9 +1429,18 @@ export default function Students() {
                       </td>
 
                       <td className="px-4 py-4">
-                        <p className="max-w-[180px] truncate text-xs text-slate-600">
-                          {student.college || "—"}
-                        </p>
+                        <div className="flex items-center gap-2">
+                          {student.college_logo && (
+                            <img
+                              src={student.college_logo}
+                              alt={student.college || "College Logo"}
+                              className="h-5 w-5 shrink-0 rounded object-contain"
+                            />
+                          )}
+                          <p className="max-w-[160px] truncate text-xs text-slate-600">
+                            {student.college || "—"}
+                          </p>
+                        </div>
 
                         <p className="mt-1 text-xs text-slate-400">
                           {student.department || ""}
@@ -1179,7 +1487,6 @@ export default function Students() {
               </table>
             </div>
 
-            {/* Mobile cards */}
             <div className="divide-y divide-slate-100 lg:hidden">
               {paginatedStudents.map((student) => (
                 <div key={student.id} className="p-4">
@@ -1266,7 +1573,6 @@ export default function Students() {
               ))}
             </div>
 
-            {/* Empty */}
             {!loadError && filteredStudents.length === 0 && (
               <div className="flex min-h-[250px] flex-col items-center justify-center px-5 text-center">
                 <div className="rounded-2xl bg-slate-100 p-4">
@@ -1291,7 +1597,6 @@ export default function Students() {
               </div>
             )}
 
-            {/* Pagination */}
             {filteredStudents.length > 0 && (
               <div className="flex flex-col gap-3 border-t border-slate-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
                 <p className="text-xs text-slate-500">
@@ -1339,7 +1644,6 @@ export default function Students() {
         )}
       </div>
 
-      {/* Add/Edit Modal */}
       <StudentModal
         open={modalOpen}
         onClose={() => {
@@ -1351,7 +1655,6 @@ export default function Students() {
         student={editingStudent}
       />
 
-      {/* Password reset */}
       {resetStudent && (
         <ResetPasswordModal
           student={resetStudent}
