@@ -5,8 +5,8 @@ const EMPTY_FORM = {
   title: "",
   description: "",
   instructions: "",
-  program_id: "",
-  batch_id: "",
+  program_ids: [],
+  batch_ids: [],
   task_type: "Assignment",
   submission_type: "text",
   allowed_formats: "",
@@ -89,6 +89,29 @@ const formatsToText = (val, fallback) => {
   const target = val ?? fallback;
   if (Array.isArray(target)) return target.join(", ");
   return target ? String(target) : "";
+};
+
+const idOf = (value) =>
+  value && typeof value === "object" ? String(getId(value) || "") : String(value || "");
+
+const getBatchProgramId = (batch) =>
+  idOf(batch?.program_id || batch?.programId || batch?.program);
+
+// A task can belong to many (program, batch) pairs.
+const getTaskTargets = (task) => {
+  if (Array.isArray(task?.targets) && task.targets.length) {
+    return task.targets.map((t) => ({
+      program_id: idOf(t.program_id),
+      batch_id: idOf(t.batch_id),
+    }));
+  }
+
+  const programId = idOf(task?.program_id || task?.programId || task?.program);
+  const batchId = idOf(task?.batch_id || task?.batchId || task?.batch);
+
+  return programId || batchId
+    ? [{ program_id: programId, batch_id: batchId }]
+    : [];
 };
 
 const SUBMISSION_TYPES = [
@@ -210,61 +233,40 @@ export default function TasksAdmin() {
     return batch?.name || batch?.title || "Unknown Batch";
   };
 
-  const getTaskProgramId = (task) =>
-    task?.program_id || task?.programId || task?.program || "";
+  // Unique names across all targets of a task
+  const getTaskProgramNames = (task) =>
+    [...new Set(getTaskTargets(task).map((t) => getProgramName(t.program_id)))];
 
-  const getTaskBatchId = (task) =>
-    task?.batch_id || task?.batchId || task?.batch || "";
+  const getTaskBatchNames = (task) =>
+    [...new Set(getTaskTargets(task).map((t) => getBatchName(t.batch_id)))];
 
-  const filteredBatches = batches.filter((batch) => {
-    if (!form.program_id) return true;
-
-    const batchProgramId =
-      typeof batch.program_id === "object"
-        ? getId(batch.program_id)
-        : batch.program_id || batch.programId || batch.program;
-
-    return String(batchProgramId) === String(form.program_id);
-  });
+  // Batches shown inside the form = batches of the selected programs
+  const formBatches = batches.filter((batch) =>
+    form.program_ids.includes(getBatchProgramId(batch))
+  );
 
   const filterBatches = batches.filter((batch) => {
     if (!programFilter) return true;
-
-    const batchProgramId =
-      typeof batch.program_id === "object"
-        ? getId(batch.program_id)
-        : batch.program_id || batch.programId || batch.program;
-
-    return String(batchProgramId) === String(programFilter);
+    return getBatchProgramId(batch) === String(programFilter);
   });
 
   const filteredTasks = tasks.filter((task) => {
     const query = search.toLowerCase();
+    const targets = getTaskTargets(task);
 
     const matchesSearch =
       getTaskTitle(task).toLowerCase().includes(query) ||
       (task.description || "").toLowerCase().includes(query) ||
-      getProgramName(getTaskProgramId(task)).toLowerCase().includes(query) ||
-      getBatchName(getTaskBatchId(task)).toLowerCase().includes(query);
-
-    const taskProgramId = getTaskProgramId(task);
-    const taskBatchId = getTaskBatchId(task);
+      getTaskProgramNames(task).some((n) => n.toLowerCase().includes(query)) ||
+      getTaskBatchNames(task).some((n) => n.toLowerCase().includes(query));
 
     const matchesProgram =
       !programFilter ||
-      String(
-        typeof taskProgramId === "object"
-          ? getId(taskProgramId)
-          : taskProgramId
-      ) === String(programFilter);
+      targets.some((t) => String(t.program_id) === String(programFilter));
 
     const matchesBatch =
       !batchFilter ||
-      String(
-        typeof taskBatchId === "object"
-          ? getId(taskBatchId)
-          : taskBatchId
-      ) === String(batchFilter);
+      targets.some((t) => String(t.batch_id) === String(batchFilter));
 
     const matchesStatus =
       !statusFilter ||
@@ -297,7 +299,7 @@ export default function TasksAdmin() {
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ ...EMPTY_FORM });
+    setForm({ ...EMPTY_FORM, program_ids: [], batch_ids: [] });
     setError("");
     setModalOpen(true);
   };
@@ -305,8 +307,7 @@ export default function TasksAdmin() {
   const openEdit = (task) => {
     setEditing(task);
 
-    const programId = getTaskProgramId(task);
-    const batchId = getTaskBatchId(task);
+    const targets = getTaskTargets(task);
 
     const config = task.submission_config || {};
     const settings = task.settings || {};
@@ -316,14 +317,10 @@ export default function TasksAdmin() {
       title: task.title || task.name || "",
       description: task.description || "",
       instructions: task.instructions || "",
-      program_id:
-        typeof programId === "object"
-          ? String(getId(programId) || "")
-          : String(programId || ""),
-      batch_id:
-        typeof batchId === "object"
-          ? String(getId(batchId) || "")
-          : String(batchId || ""),
+      program_ids: [
+        ...new Set(targets.map((t) => t.program_id).filter(Boolean)),
+      ],
+      batch_ids: [...new Set(targets.map((t) => t.batch_id).filter(Boolean))],
       task_type: task.task_type || task.type || "Assignment",
       submission_type: task.submission_type || config.type || "text",
       allowed_formats: formatsToText(
@@ -377,8 +374,62 @@ export default function TasksAdmin() {
     setForm((prev) => ({
       ...prev,
       [name]: type === "checkbox" ? checked : value,
-      ...(name === "program_id" ? { batch_id: "" } : {}),
     }));
+  };
+
+  // ---- Program / Batch multi-select ----
+
+  const toggleProgram = (programId) => {
+    const pid = String(programId);
+
+    setForm((prev) => {
+      const selected = prev.program_ids.includes(pid);
+
+      if (selected) {
+        // remove program and all its batches
+        const programBatchIds = batches
+          .filter((b) => getBatchProgramId(b) === pid)
+          .map((b) => String(getId(b)));
+
+        return {
+          ...prev,
+          program_ids: prev.program_ids.filter((x) => x !== pid),
+          batch_ids: prev.batch_ids.filter((x) => !programBatchIds.includes(x)),
+        };
+      }
+
+      return { ...prev, program_ids: [...prev.program_ids, pid] };
+    });
+  };
+
+  const toggleBatch = (batchId) => {
+    const bid = String(batchId);
+
+    setForm((prev) => ({
+      ...prev,
+      batch_ids: prev.batch_ids.includes(bid)
+        ? prev.batch_ids.filter((x) => x !== bid)
+        : [...prev.batch_ids, bid],
+    }));
+  };
+
+  const toggleAllBatchesOfProgram = (programId) => {
+    const pid = String(programId);
+
+    const ids = batches
+      .filter((b) => getBatchProgramId(b) === pid)
+      .map((b) => String(getId(b)));
+
+    setForm((prev) => {
+      const allSelected = ids.every((id) => prev.batch_ids.includes(id));
+
+      return {
+        ...prev,
+        batch_ids: allSelected
+          ? prev.batch_ids.filter((x) => !ids.includes(x))
+          : [...new Set([...prev.batch_ids, ...ids])],
+      };
+    });
   };
 
   const handleSave = async (e) => {
@@ -389,13 +440,13 @@ export default function TasksAdmin() {
       return;
     }
 
-    if (!form.program_id) {
-      setError("Please select a program.");
+    if (form.program_ids.length === 0) {
+      setError("Please select at least one program.");
       return;
     }
 
-    if (!form.batch_id) {
-      setError("Please select a batch.");
+    if (form.batch_ids.length === 0) {
+      setError("Please select at least one batch.");
       return;
     }
 
@@ -414,6 +465,21 @@ export default function TasksAdmin() {
 
     if (form.submission_type === "code" && !form.code_language) {
       setError("Please select a programming language.");
+      return;
+    }
+
+    // Build (program, batch) targets from the selected batches
+    const targets = form.batch_ids
+      .map((batchId) => {
+        const batch = batches.find((b) => String(getId(b)) === String(batchId));
+        const programId = getBatchProgramId(batch);
+
+        return { program_id: programId, batch_id: String(batchId) };
+      })
+      .filter((t) => t.program_id && form.program_ids.includes(t.program_id));
+
+    if (targets.length === 0) {
+      setError("Selected batches do not belong to the selected programs.");
       return;
     }
 
@@ -442,8 +508,9 @@ export default function TasksAdmin() {
       title: form.title.trim(),
       description: form.description,
       instructions: form.instructions,
-      program_id: form.program_id,
-      batch_id: form.batch_id,
+      targets,
+      program_id: targets[0].program_id,
+      batch_id: targets[0].batch_id,
       task_type: form.task_type,
       submission_type: form.submission_type,
       submission_config: {
@@ -489,15 +556,15 @@ export default function TasksAdmin() {
     try {
       if (editing) {
         await apiPut(`/admin/tasks/${getId(editing)}`, payload);
-        setNotice("Task updated successfully.");
+        setNotice(`Task updated for ${targets.length} batch(es).`);
       } else {
         await apiPost("/admin/tasks", payload);
-        setNotice("Task created successfully.");
+        setNotice(`Task created for ${targets.length} batch(es).`);
       }
 
       setModalOpen(false);
       setEditing(null);
-      setForm({ ...EMPTY_FORM });
+      setForm({ ...EMPTY_FORM, program_ids: [], batch_ids: [] });
       await loadData();
     } catch (err) {
       console.error("Task save error:", err);
@@ -508,7 +575,16 @@ export default function TasksAdmin() {
   };
 
   const handleDelete = async (task) => {
-    if (!window.confirm(`Delete "${getTaskTitle(task)}"?`)) return;
+    const count = getTaskTargets(task).length;
+
+    if (
+      !window.confirm(
+        `Delete "${getTaskTitle(task)}"${
+          count > 1 ? ` from all ${count} batches` : ""
+        }?`
+      )
+    )
+      return;
 
     try {
       await apiDelete(`/admin/tasks/${getId(task)}`);
@@ -750,12 +826,12 @@ export default function TasksAdmin() {
                           </div>
                         </td>
 
-                        <td className="px-5 py-4 text-sm text-slate-600">
-                          {getProgramName(getTaskProgramId(task))}
+                        <td className="px-5 py-4">
+                          <ChipList items={getTaskProgramNames(task)} />
                         </td>
 
-                        <td className="px-5 py-4 text-sm text-slate-600">
-                          {getBatchName(getTaskBatchId(task))}
+                        <td className="px-5 py-4">
+                          <ChipList items={getTaskBatchNames(task)} />
                         </td>
 
                         <td className="px-5 py-4">
@@ -826,7 +902,7 @@ export default function TasksAdmin() {
                         {getTaskTitle(task)}
                       </h3>
                       <p className="mt-1 text-sm text-indigo-600">
-                        {getProgramName(getTaskProgramId(task))}
+                        {getTaskProgramNames(task).join(", ")}
                       </p>
                     </div>
 
@@ -844,9 +920,14 @@ export default function TasksAdmin() {
                     <span className="rounded-lg bg-blue-50 px-2.5 py-1 text-xs text-blue-700">
                       {submissionLabel(task.submission_type)}
                     </span>
-                    <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs text-slate-600">
-                      {getBatchName(getTaskBatchId(task))}
-                    </span>
+                    {getTaskBatchNames(task).map((name) => (
+                      <span
+                        key={name}
+                        className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs text-slate-600"
+                      >
+                        {name}
+                      </span>
+                    ))}
                     {task.max_marks != null && (
                       <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs text-slate-600">
                         {task.max_marks} Marks
@@ -920,7 +1001,7 @@ export default function TasksAdmin() {
 
               <FormSection
                 title="1. Basic Information"
-                description="Task identity and batch assignment"
+                description="Task identity and assignment to programs & batches"
               >
                 <Field label="Task Title *">
                   <input
@@ -933,42 +1014,100 @@ export default function TasksAdmin() {
                   />
                 </Field>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <Field label="Program *">
-                    <select
-                      name="program_id"
-                      value={form.program_id}
-                      onChange={handleChange}
-                      required
-                      className="form-input"
-                    >
-                      <option value="">Select Program</option>
-                      {programs.map((program) => (
-                        <option key={getId(program)} value={getId(program)}>
-                          {program.name || program.title}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
+                <Field label="Programs * (select one or more)">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {programs.length === 0 && (
+                      <p className="text-sm text-slate-500">
+                        No programs available.
+                      </p>
+                    )}
+                    {programs.map((program) => (
+                      <Checkbox
+                        key={getId(program)}
+                        name={`program_${getId(program)}`}
+                        checked={form.program_ids.includes(
+                          String(getId(program))
+                        )}
+                        onChange={() => toggleProgram(getId(program))}
+                        label={program.name || program.title}
+                      />
+                    ))}
+                  </div>
+                </Field>
 
-                  <Field label="Batch *">
-                    <select
-                      name="batch_id"
-                      value={form.batch_id}
-                      onChange={handleChange}
-                      required
-                      disabled={!form.program_id}
-                      className="form-input disabled:bg-slate-50"
-                    >
-                      <option value="">Select Batch</option>
-                      {filteredBatches.map((batch) => (
-                        <option key={getId(batch)} value={getId(batch)}>
-                          {batch.name || batch.title}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                </div>
+                <Field label="Batches * (select one or more)">
+                  {form.program_ids.length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-slate-200 p-3 text-sm text-slate-500">
+                      Select a program first to see its batches.
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      {form.program_ids.map((programId) => {
+                        const programBatches = batches.filter(
+                          (b) => getBatchProgramId(b) === programId
+                        );
+
+                        const allSelected =
+                          programBatches.length > 0 &&
+                          programBatches.every((b) =>
+                            form.batch_ids.includes(String(getId(b)))
+                          );
+
+                        return (
+                          <div
+                            key={programId}
+                            className="rounded-xl border border-slate-200 bg-slate-50 p-3"
+                          >
+                            <div className="mb-2 flex items-center justify-between">
+                              <span className="text-sm font-semibold text-slate-800">
+                                {getProgramName(programId)}
+                              </span>
+
+                              {programBatches.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    toggleAllBatchesOfProgram(programId)
+                                  }
+                                  className="text-xs font-medium text-indigo-600 hover:text-indigo-800"
+                                >
+                                  {allSelected ? "Clear all" : "Select all"}
+                                </button>
+                              )}
+                            </div>
+
+                            {programBatches.length === 0 ? (
+                              <p className="text-xs text-slate-500">
+                                No batches in this program.
+                              </p>
+                            ) : (
+                              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                {programBatches.map((batch) => (
+                                  <Checkbox
+                                    key={getId(batch)}
+                                    name={`batch_${getId(batch)}`}
+                                    checked={form.batch_ids.includes(
+                                      String(getId(batch))
+                                    )}
+                                    onChange={() => toggleBatch(getId(batch))}
+                                    label={batch.name || batch.title}
+                                  />
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {form.batch_ids.length > 0 && (
+                    <p className="mt-2 text-xs text-slate-500">
+                      {form.batch_ids.length} batch(es) selected. Any edit will
+                      be applied to all of them together.
+                    </p>
+                  )}
+                </Field>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <Field label="Task Type">
@@ -1392,6 +1531,25 @@ export default function TasksAdmin() {
   );
 }
 
+function ChipList({ items }) {
+  if (!items || items.length === 0) {
+    return <span className="text-sm text-slate-400">—</span>;
+  }
+
+  return (
+    <div className="flex max-w-[220px] flex-wrap gap-1">
+      {items.map((item) => (
+        <span
+          key={item}
+          className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-700"
+        >
+          {item}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function FormSection({ title, description, children }) {
   return (
     <section className="space-y-4 rounded-2xl border border-slate-200 p-4 sm:p-5">
@@ -1419,7 +1577,7 @@ function Field({ label, children }) {
 
 function Checkbox({ name, checked, onChange, label }) {
   return (
-    <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3">
+    <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-white p-3">
       <input
         type="checkbox"
         name={name}
