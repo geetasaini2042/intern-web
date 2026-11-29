@@ -37,6 +37,7 @@ const INITIAL_FORM = {
   email: "",
   phone: "",
   enrollment_id: "",
+  roll_number: "",
   college: "",
   college_logo: "",
   department: "",
@@ -134,9 +135,12 @@ function normalizeStudent(student) {
     phone: student.phone || student.mobile || student.phone_number || "",
     enrollment_id:
       student.enrollment_id ||
-      student.roll_number ||
+      student.enrollment ||
       student.registration_number ||
-      student.student_id ||
+      "",
+    roll_number:
+      student.roll_number ||
+      student.roll_no ||
       "",
     college:
       student.college ||
@@ -282,6 +286,7 @@ function StudentModal({
             email: student.email || "",
             phone: student.phone || "",
             enrollment_id: student.enrollment_id || "",
+            roll_number: student.roll_number || "",
             college: student.college || "",
             college_logo: student.college_logo || "",
             department: student.department || "",
@@ -467,6 +472,7 @@ function StudentModal({
         email: form.email,
         phone: form.phone,
         enrollment_id: form.enrollment_id,
+        roll_number: form.roll_number,
         college: form.college,
         college_logo: form.college_logo,
         university_logo: form.college_logo,
@@ -493,7 +499,8 @@ function StudentModal({
     ["full_name", "Full Name *", "text", "Enter student's full name", true],
     ["email", "Email Address *", "email", "student@example.com", true],
     ["phone", "Phone Number", "tel", "+91", false],
-    ["enrollment_id", "Enrollment / Roll Number", "text", "Enrollment number", false],
+    ["enrollment_id", "Enrollment No.", "text", "Enrollment number", false],
+    ["roll_number", "Roll Number", "text", "Roll number", false],
     ["college", "College / University", "text", "College name", false],
     ["department", "Department / Course", "text", "B.Sc., BCA, etc.", false]
   ];
@@ -972,6 +979,7 @@ export default function Students() {
         student.email,
         student.phone,
         student.enrollment_id,
+        student.roll_number,
         student.college,
         student.department,
         student.internship_program,
@@ -1117,7 +1125,8 @@ export default function Students() {
       "Name",
       "Email",
       "Phone",
-      "Enrollment ID",
+      "Enrollment No.",
+      "Roll Number",
       "College",
       "Department",
       "Program",
@@ -1130,6 +1139,7 @@ export default function Students() {
       student.email,
       student.phone,
       student.enrollment_id,
+      student.roll_number,
       student.college,
       student.department,
       student.internship_program,
@@ -1245,7 +1255,7 @@ export default function Students() {
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search students, email, enrollment, college..."
+                placeholder="Search students, email, enrollment, roll no, college..."
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 text-sm outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10"
               />
             </div>
@@ -1364,7 +1374,7 @@ export default function Students() {
                     </th>
 
                     <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                      Enrollment
+                      Enrollment / Roll No.
                     </th>
 
                     <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -1409,10 +1419,14 @@ export default function Students() {
 
                       <td className="px-4 py-4">
                         <p className="text-xs font-medium text-slate-700">
-                          {student.enrollment_id || "—"}
+                          Enroll: {student.enrollment_id || "—"}
                         </p>
 
-                        <p className="mt-1 text-xs text-slate-400">
+                        <p className="mt-0.5 text-xs font-medium text-slate-600">
+                          Roll: {student.roll_number || "—"}
+                        </p>
+
+                        <p className="mt-0.5 text-xs text-slate-400">
                           {student.phone || "No phone"}
                         </p>
                       </td>
@@ -1524,10 +1538,19 @@ export default function Students() {
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     <div className="rounded-lg bg-slate-50 p-2.5">
                       <p className="text-[10px] font-medium text-slate-400">
-                        Enrollment
+                        Enrollment No.
                       </p>
                       <p className="mt-1 truncate text-xs font-medium text-slate-700">
                         {student.enrollment_id || "—"}
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg bg-slate-50 p-2.5">
+                      <p className="text-[10px] font-medium text-slate-400">
+                        Roll Number
+                      </p>
+                      <p className="mt-1 truncate text-xs font-medium text-slate-700">
+                        {student.roll_number || "—"}
                       </p>
                     </div>
 
@@ -1540,11 +1563,11 @@ export default function Students() {
                       </p>
                     </div>
 
-                    <div className="col-span-2 rounded-lg bg-slate-50 p-2.5">
+                    <div className="rounded-lg bg-slate-50 p-2.5">
                       <p className="text-[10px] font-medium text-slate-400">
                         Internship Program
                       </p>
-                      <p className="mt-1 text-xs font-medium text-slate-700">
+                      <p className="mt-1 truncate text-xs font-medium text-slate-700">
                         {student.internship_program || "—"}
                       </p>
                     </div>

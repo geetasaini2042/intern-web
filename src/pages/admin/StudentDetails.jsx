@@ -130,8 +130,13 @@ function normalizeStudent(data) {
 
     enrollment_id:
       data.enrollment_id ||
-      data.roll_number ||
+      data.enrollment ||
       data.registration_number ||
+      "",
+
+    roll_number:
+      data.roll_number ||
+      data.roll_no ||
       "",
 
     college:
@@ -368,6 +373,7 @@ function EditStudentModal({
       email: student.email || "",
       phone: student.phone || "",
       enrollment_id: student.enrollment_id || "",
+      roll_number: student.roll_number || "",
       college: student.college || "",
       college_logo: student.college_logo || "",
       department: student.department || "",
@@ -515,7 +521,8 @@ function EditStudentModal({
     ["full_name", "Full Name", "text"],
     ["email", "Email", "email"],
     ["phone", "Phone", "tel"],
-    ["enrollment_id", "Enrollment ID", "text"],
+    ["enrollment_id", "Enrollment No.", "text"],
+    ["roll_number", "Roll Number", "text"],
     ["college", "College / University", "text"],
     ["department", "Department / Course", "text"]
   ];
@@ -1647,8 +1654,10 @@ export default function StudentDetails() {
         email: form.email,
         phone: form.phone,
         enrollment_id: form.enrollment_id,
+        roll_number: form.roll_number,
         college: form.college,
         college_logo: form.college_logo,
+        university_logo: form.college_logo,
         department: form.department,
         program_id: form.program_id,
         batch_id: form.batch_id,
@@ -1819,7 +1828,13 @@ export default function StudentDetails() {
 
                   {student.enrollment_id && (
                     <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600">
-                      {student.enrollment_id}
+                      Enroll: {student.enrollment_id}
+                    </span>
+                  )}
+
+                  {student.roll_number && (
+                    <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-medium text-blue-700">
+                      Roll: {student.roll_number}
                     </span>
                   )}
                 </div>
