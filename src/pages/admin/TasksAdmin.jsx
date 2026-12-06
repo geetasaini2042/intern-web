@@ -139,6 +139,280 @@ const LANGUAGES = [
   "Other",
 ];
 
+const TASK_TYPES = ["Assignment", "Quiz", "Practical", "Report", "Presentation", "Other"];
+const DIFFICULTIES = ["Easy", "Medium", "Hard", "Advanced"];
+const STATUSES = ["draft", "active", "inactive", "completed"];
+
+/* ----------------------------------
+   FORM <-> JSON HELPERS
+   Used by the JSON import / export tools so an admin can
+   generate a task with AI, or send a saved task to AI to enhance.
+---------------------------------- */
+
+// Saved task (from API) -> form state
+const taskToForm = (task) => {
+  const targets = getTaskTargets(task);
+  const config = task.submission_config || {};
+  const settings = task.settings || {};
+
+  return {
+    ...EMPTY_FORM,
+    title: task.title || task.name || "",
+    description: task.description || "",
+    instructions: task.instructions || "",
+    program_ids: [...new Set(targets.map((t) => t.program_id).filter(Boolean))],
+    batch_ids: [...new Set(targets.map((t) => t.batch_id).filter(Boolean))],
+    task_type: task.task_type || task.type || "Assignment",
+    submission_type: task.submission_type || config.type || "text",
+    allowed_formats: formatsToText(task.allowed_formats, config.allowed_formats),
+    max_file_size: String(task.max_file_size || config.max_file_size || 10),
+    multiple_files: Boolean(task.multiple_files ?? config.multiple_files ?? false),
+    submission_required: Boolean(
+      task.submission_required ?? config.required ?? true
+    ),
+    code_language:
+      task.code_language || config.code_language || config.language || "",
+    starter_code: task.starter_code || config.starter_code || "",
+    requirements: listToText(task.requirements || task.checklist || []),
+    resources: resourcesToText(task.resources || task.attachments || []),
+    grading_criteria: listToText(task.grading_criteria || task.rubric || []),
+    start_date: toDateInput(task.start_date),
+    due_date: toDateInput(task.due_date || task.deadline),
+    allow_late_submission: Boolean(
+      task.allow_late_submission ?? settings.allow_late_submission ?? false
+    ),
+    late_days: String(task.late_days ?? settings.late_days ?? 0),
+    allow_resubmission: Boolean(
+      task.allow_resubmission ?? settings.allow_resubmission ?? true
+    ),
+    max_attempts: String(task.max_attempts ?? settings.max_attempts ?? 3),
+    estimated_hours:
+      task.estimated_hours != null ? String(task.estimated_hours) : "",
+    difficulty: task.difficulty || "Medium",
+    max_marks:
+      task.max_marks != null
+        ? String(task.max_marks)
+        : task.marks != null
+        ? String(task.marks)
+        : "",
+    status: task.status || "active",
+  };
+};
+
+const splitLines = (value) =>
+  String(value || "")
+    .split("\n")
+    .map((x) => x.trim())
+    .filter(Boolean);
+
+// Form state -> clean, AI-friendly JSON (no programs / batches / ids)
+const formToJson = (form) => ({
+  title: form.title,
+  description: form.description,
+  instructions: form.instructions,
+  task_type: form.task_type,
+  difficulty: form.difficulty,
+  estimated_hours: form.estimated_hours === "" ? null : Number(form.estimated_hours),
+  submission_type: form.submission_type,
+  allowed_formats: String(form.allowed_formats || "")
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean),
+  max_file_size: Number(form.max_file_size) || 10,
+  multiple_files: Boolean(form.multiple_files),
+  submission_required: Boolean(form.submission_required),
+  code_language: form.code_language || "",
+  starter_code: form.starter_code || "",
+  requirements: splitLines(form.requirements),
+  resources: parseResources(form.resources),
+  grading_criteria: splitLines(form.grading_criteria),
+  start_date: form.start_date || "",
+  due_date: form.due_date || "",
+  allow_late_submission: Boolean(form.allow_late_submission),
+  late_days: Number(form.late_days) || 0,
+  allow_resubmission: Boolean(form.allow_resubmission),
+  max_attempts: Number(form.max_attempts) || 1,
+  max_marks: form.max_marks === "" ? null : Number(form.max_marks),
+  status: form.status,
+});
+
+const TASK_AI_PROMPT = `Create a student task / assignment as ONLY valid JSON (no explanation, no markdown fences).
+Schema:
+{
+  "title": "Task title",
+  "description": "Short overview",
+  "instructions": "Detailed step-by-step instructions",
+  "task_type": "Assignment | Quiz | Practical | Report | Presentation | Other",
+  "difficulty": "Easy | Medium | Hard | Advanced",
+  "estimated_hours": 4,
+  "submission_type": "text | code | image | pdf | file | link | github | multiple",
+  "allowed_formats": [".pdf", ".zip"],
+  "max_file_size": 10,
+  "multiple_files": false,
+  "submission_required": true,
+  "code_language": "Python | Java | C | C++ | JavaScript | TypeScript | HTML/CSS | PHP | SQL | Bash | Other",
+  "starter_code": "",
+  "requirements": ["requirement 1", "requirement 2"],
+  "resources": [{ "title": "", "url": "https://...", "type": "Link | Video | Documentation" }],
+  "grading_criteria": ["Code correctness - 40", "Design - 20"],
+  "start_date": "YYYY-MM-DD",
+  "due_date": "YYYY-MM-DD",
+  "allow_late_submission": false,
+  "late_days": 0,
+  "allow_resubmission": true,
+  "max_attempts": 3,
+  "max_marks": 100,
+  "status": "draft | active | inactive | completed"
+}
+Rules: use only these keys. Leave unused fields empty. "code_language" is needed only for code submissions.
+Topic: <WRITE YOUR TOPIC HERE>`;
+
+const TASK_ENHANCE_PROMPT = `Improve and enhance the following task JSON: make the title, description, instructions, requirements and grading criteria clearer, more detailed and professional.
+Keep the exact same schema and keys. Return ONLY valid JSON (no explanation, no markdown fences).
+
+JSON:
+`;
+
+const downloadTextFile = (text, filename) => {
+  const blob = new Blob([text], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+};
+
+const copyToClipboard = async (text) => {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const safeFileName = (value) =>
+  String(value || "task")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "") || "task";
+
+// Parse pasted JSON -> { patch, warnings }
+const parseTaskJson = (text) => {
+  const cleaned = String(text || "")
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/```\s*$/, "")
+    .trim();
+
+  let data = JSON.parse(cleaned);
+  const warnings = [];
+
+  if (Array.isArray(data)) {
+    if (data.length === 0) throw new Error("JSON array khali hai.");
+    if (data.length > 1) warnings.push("Array me kai tasks the, sirf pehla use hua.");
+    data = data[0];
+  }
+
+  if (data?.task && typeof data.task === "object") data = data.task;
+
+  if (!data || typeof data !== "object") {
+    throw new Error("Ek task ka JSON object chahiye.");
+  }
+
+  const has = (key) => data[key] !== undefined && data[key] !== null;
+  const patch = {};
+
+  const text_ = (key, target = key) => {
+    if (has(key)) patch[target] = String(data[key]);
+  };
+
+  const pickFrom = (key, options, { fallback } = {}) => {
+    if (!has(key)) return;
+    const match = options.find(
+      (o) => o.toLowerCase() === String(data[key]).trim().toLowerCase()
+    );
+    if (match) patch[key] = match;
+    else if (fallback) {
+      patch[key] = fallback;
+      warnings.push(`"${key}" ki value "${data[key]}" nahi mili, "${fallback}" set hua.`);
+    } else {
+      warnings.push(`"${key}" ki value "${data[key]}" valid nahi hai, skip hua.`);
+    }
+  };
+
+  const num = (key) => {
+    if (!has(key) || data[key] === "") return;
+    const value = Number(data[key]);
+    if (Number.isFinite(value)) patch[key] = String(value);
+    else warnings.push(`"${key}" number hona chahiye, skip hua.`);
+  };
+
+  const bool = (key) => {
+    if (!has(key)) return;
+    patch[key] = data[key] === true || String(data[key]).toLowerCase() === "true";
+  };
+
+  const multiline = (key) => {
+    if (!has(key)) return;
+    patch[key] = Array.isArray(data[key]) ? listToText(data[key]) : String(data[key]);
+  };
+
+  text_("title");
+  text_("description");
+  text_("instructions");
+  text_("starter_code");
+
+  pickFrom("task_type", TASK_TYPES, { fallback: "Other" });
+  pickFrom("difficulty", DIFFICULTIES);
+  pickFrom("status", STATUSES);
+  pickFrom("code_language", LANGUAGES, { fallback: "Other" });
+
+  if (has("submission_type")) {
+    const match = SUBMISSION_TYPES.find(
+      (t) => t.value === String(data.submission_type).trim().toLowerCase()
+    );
+    if (match) patch.submission_type = match.value;
+    else warnings.push(`"submission_type" valid nahi hai, skip hua.`);
+  }
+
+  if (has("allowed_formats")) {
+    patch.allowed_formats = Array.isArray(data.allowed_formats)
+      ? data.allowed_formats.join(", ")
+      : String(data.allowed_formats);
+  }
+
+  multiline("requirements");
+  multiline("grading_criteria");
+
+  if (has("resources")) {
+    patch.resources = Array.isArray(data.resources)
+      ? resourcesToText(data.resources)
+      : String(data.resources);
+  }
+
+  num("estimated_hours");
+  num("max_file_size");
+  num("late_days");
+  num("max_attempts");
+  num("max_marks");
+
+  bool("multiple_files");
+  bool("submission_required");
+  bool("allow_late_submission");
+  bool("allow_resubmission");
+
+  if (has("start_date")) patch.start_date = toDateInput(data.start_date);
+  if (has("due_date") || has("deadline")) {
+    patch.due_date = toDateInput(data.due_date ?? data.deadline);
+  }
+
+  return { patch, warnings };
+};
+
 export default function TasksAdmin() {
   const [tasks, setTasks] = useState([]);
   const [programs, setPrograms] = useState([]);
@@ -159,6 +433,16 @@ export default function TasksAdmin() {
 
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  // JSON import / export (inside the task modal)
+  const [jsonOpen, setJsonOpen] = useState(false);
+  const [jsonText, setJsonText] = useState("");
+  const [jsonMsg, setJsonMsg] = useState({ type: "", text: "" });
+
+  // Saved-task JSON viewer
+  const [viewTask, setViewTask] = useState(null);
+  const [viewMode, setViewMode] = useState("clean");
+  const [viewMsg, setViewMsg] = useState("");
 
   const loadData = async () => {
     setLoading(true);
@@ -240,11 +524,6 @@ export default function TasksAdmin() {
   const getTaskBatchNames = (task) =>
     [...new Set(getTaskTargets(task).map((t) => getBatchName(t.batch_id)))];
 
-  // Batches shown inside the form = batches of the selected programs
-  const formBatches = batches.filter((batch) =>
-    form.program_ids.includes(getBatchProgramId(batch))
-  );
-
   const filterBatches = batches.filter((batch) => {
     if (!programFilter) return true;
     return getBatchProgramId(batch) === String(programFilter);
@@ -301,70 +580,29 @@ export default function TasksAdmin() {
     setEditing(null);
     setForm({ ...EMPTY_FORM, program_ids: [], batch_ids: [] });
     setError("");
+    setJsonOpen(false);
+    setJsonText("");
+    setJsonMsg({ type: "", text: "" });
     setModalOpen(true);
   };
 
-  const openEdit = (task) => {
+  // withJson = true -> opens the JSON tools with the saved task already loaded
+  const openEdit = (task, withJson = false) => {
+    const nextForm = taskToForm(task);
+
     setEditing(task);
-
-    const targets = getTaskTargets(task);
-
-    const config = task.submission_config || {};
-    const settings = task.settings || {};
-
-    setForm({
-      ...EMPTY_FORM,
-      title: task.title || task.name || "",
-      description: task.description || "",
-      instructions: task.instructions || "",
-      program_ids: [
-        ...new Set(targets.map((t) => t.program_id).filter(Boolean)),
-      ],
-      batch_ids: [...new Set(targets.map((t) => t.batch_id).filter(Boolean))],
-      task_type: task.task_type || task.type || "Assignment",
-      submission_type: task.submission_type || config.type || "text",
-      allowed_formats: formatsToText(
-        task.allowed_formats,
-        config.allowed_formats
-      ),
-      max_file_size: String(
-        task.max_file_size || config.max_file_size || 10
-      ),
-      multiple_files: Boolean(
-        task.multiple_files ?? config.multiple_files ?? false
-      ),
-      submission_required: Boolean(
-        task.submission_required ?? config.required ?? true
-      ),
-      code_language:
-        task.code_language || config.code_language || config.language || "",
-      starter_code: task.starter_code || config.starter_code || "",
-      requirements: listToText(task.requirements || task.checklist || []),
-      resources: resourcesToText(task.resources || task.attachments || []),
-      grading_criteria: listToText(task.grading_criteria || task.rubric || []),
-      start_date: toDateInput(task.start_date),
-      due_date: toDateInput(task.due_date || task.deadline),
-      allow_late_submission: Boolean(
-        task.allow_late_submission ?? settings.allow_late_submission ?? false
-      ),
-      late_days: String(task.late_days ?? settings.late_days ?? 0),
-      allow_resubmission: Boolean(
-        task.allow_resubmission ?? settings.allow_resubmission ?? true
-      ),
-      max_attempts: String(task.max_attempts ?? settings.max_attempts ?? 3),
-      estimated_hours:
-        task.estimated_hours != null ? String(task.estimated_hours) : "",
-      difficulty: task.difficulty || "Medium",
-      max_marks:
-        task.max_marks != null
-          ? String(task.max_marks)
-          : task.marks != null
-          ? String(task.marks)
-          : "",
-      status: task.status || "active",
-    });
-
+    setForm(nextForm);
     setError("");
+    setJsonMsg({ type: "", text: "" });
+
+    if (withJson) {
+      setJsonText(JSON.stringify(formToJson(nextForm), null, 2));
+      setJsonOpen(true);
+    } else {
+      setJsonText("");
+      setJsonOpen(false);
+    }
+
     setModalOpen(true);
   };
 
@@ -430,6 +668,120 @@ export default function TasksAdmin() {
           : [...new Set([...prev.batch_ids, ...ids])],
       };
     });
+  };
+
+  /* ----------------------------------
+     JSON IMPORT / EXPORT HANDLERS
+  ---------------------------------- */
+
+  const applyJson = () => {
+    try {
+      const { patch, warnings } = parseTaskJson(jsonText);
+      const count = Object.keys(patch).length;
+
+      if (count === 0) {
+        setJsonMsg({
+          type: "error",
+          text: "JSON me koi recognised field nahi mila.",
+        });
+        return;
+      }
+
+      setForm((prev) => ({ ...prev, ...patch }));
+
+      const base = `${count} field(s) form me bhar gaye. Programs / Batches khud select karo, phir Save karo.`;
+      setJsonMsg({
+        type: "ok",
+        text: warnings.length ? `${base}\n${warnings.join("\n")}` : base,
+      });
+    } catch (err) {
+      setJsonMsg({ type: "error", text: `Invalid JSON: ${err.message}` });
+    }
+  };
+
+  const loadFormAsJson = () => {
+    setJsonText(JSON.stringify(formToJson(form), null, 2));
+    setJsonMsg({ type: "ok", text: "Current form ka JSON load ho gaya." });
+  };
+
+  const handleJsonFile = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => setJsonText(String(reader.result || ""));
+    reader.readAsText(file);
+    e.target.value = "";
+  };
+
+  const copyCreatePrompt = async () => {
+    const ok = await copyToClipboard(TASK_AI_PROMPT);
+    setJsonMsg(
+      ok
+        ? { type: "ok", text: "AI prompt copy ho gaya. Topic likhkar AI me paste karo." }
+        : { type: "error", text: "Copy nahi hua, manually copy karo." }
+    );
+  };
+
+  const copyEnhancePrompt = async () => {
+    const json = JSON.stringify(formToJson(form), null, 2);
+    const ok = await copyToClipboard(`${TASK_ENHANCE_PROMPT}${json}`);
+    setJsonMsg(
+      ok
+        ? {
+            type: "ok",
+            text: "Current task + enhance prompt copy ho gaya. AI me paste karo, result yahan wapas paste karo.",
+          }
+        : { type: "error", text: "Copy nahi hua, manually copy karo." }
+    );
+  };
+
+  const copyJsonBox = async () => {
+    const ok = await copyToClipboard(jsonText);
+    setJsonMsg(
+      ok
+        ? { type: "ok", text: "JSON copy ho gaya." }
+        : { type: "error", text: "Copy nahi hua, manually copy karo." }
+    );
+  };
+
+  /* ----------------------------------
+     SAVED TASK JSON VIEWER
+  ---------------------------------- */
+
+  const openJsonView = (task) => {
+    setViewTask(task);
+    setViewMode("clean");
+    setViewMsg("");
+  };
+
+  const getViewJson = () => {
+    if (!viewTask) return "";
+    return viewMode === "raw"
+      ? JSON.stringify(viewTask, null, 2)
+      : JSON.stringify(formToJson(taskToForm(viewTask)), null, 2);
+  };
+
+  const copyViewJson = async () => {
+    const ok = await copyToClipboard(getViewJson());
+    setViewMsg(ok ? "JSON copy ho gaya." : "Copy nahi hua, manually select karke copy karo.");
+  };
+
+  const copyViewForAi = async () => {
+    const json = JSON.stringify(formToJson(taskToForm(viewTask)), null, 2);
+    const ok = await copyToClipboard(`${TASK_ENHANCE_PROMPT}${json}`);
+    setViewMsg(
+      ok
+        ? "Enhance prompt + task JSON copy ho gaya. AI me paste karo."
+        : "Copy nahi hua, manually select karke copy karo."
+    );
+  };
+
+  const downloadViewJson = () => {
+    downloadTextFile(
+      getViewJson(),
+      `${safeFileName(getTaskTitle(viewTask))}${viewMode === "raw" ? "-raw" : ""}.json`
+    );
   };
 
   const handleSave = async (e) => {
@@ -869,6 +1221,14 @@ export default function TasksAdmin() {
                         <td className="px-5 py-4">
                           <div className="flex justify-end gap-2">
                             <button
+                              onClick={() => openJsonView(task)}
+                              title="View saved JSON"
+                              className="rounded-lg border border-indigo-100 px-3 py-2 text-xs font-medium text-indigo-600 hover:bg-indigo-50"
+                            >
+                              JSON
+                            </button>
+
+                            <button
                               onClick={() => openEdit(task)}
                               className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100"
                             >
@@ -948,6 +1308,13 @@ export default function TasksAdmin() {
 
                   <div className="mt-4 flex gap-2 border-t border-slate-100 pt-3">
                     <button
+                      onClick={() => openJsonView(task)}
+                      className="flex-1 rounded-xl border border-indigo-100 py-2.5 text-sm font-medium text-indigo-600 hover:bg-indigo-50"
+                    >
+                      JSON
+                    </button>
+
+                    <button
                       onClick={() => openEdit(task)}
                       className="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     >
@@ -967,6 +1334,128 @@ export default function TasksAdmin() {
           </>
         )}
       </div>
+
+      {/* ----------------------------------
+          SAVED TASK JSON VIEWER
+      ---------------------------------- */}
+
+      {viewTask && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-3 sm:p-5">
+          <div className="my-auto flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+              <div className="min-w-0">
+                <h2 className="truncate text-lg font-bold text-slate-900">
+                  Saved JSON · {getTaskTitle(viewTask)}
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Copy karke AI se enhance karwao, phir Edit → JSON Import me paste karo.
+                </p>
+              </div>
+
+              <button
+                onClick={() => setViewTask(null)}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xl text-slate-400 hover:bg-slate-100"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50 px-5 py-3">
+              <div className="flex rounded-lg border border-slate-200 bg-white p-0.5">
+                {[
+                  { id: "clean", label: "AI-ready JSON" },
+                  { id: "raw", label: "Raw saved data" },
+                ].map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() => {
+                      setViewMode(mode.id);
+                      setViewMsg("");
+                    }}
+                    className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                      viewMode === mode.id
+                        ? "bg-indigo-600 text-white"
+                        : "text-slate-600 hover:bg-slate-100"
+                    }`}
+                  >
+                    {mode.label}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={copyViewJson}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Copy JSON
+              </button>
+
+              <button
+                type="button"
+                onClick={copyViewForAi}
+                className="rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+              >
+                Copy with AI prompt
+              </button>
+
+              <button
+                type="button"
+                onClick={downloadViewJson}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Download
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5">
+              {viewMsg && (
+                <div className="mb-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+                  {viewMsg}
+                </div>
+              )}
+
+              <pre className="max-h-[50vh] overflow-auto rounded-xl bg-slate-900 p-4 text-xs leading-5 text-slate-100">
+                {getViewJson()}
+              </pre>
+
+              {viewMode === "clean" && (
+                <p className="mt-3 text-xs text-slate-500">
+                  Isme programs, batches aur IDs nahi hote, taaki AI sirf task content improve
+                  kare. Programs / Batches edit me alag se select hote hain.
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-col-reverse gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3.5 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => setViewTask(null)}
+                className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
+              >
+                Close
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const task = viewTask;
+                  setViewTask(null);
+                  openEdit(task, true);
+                }}
+                className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+              >
+                Edit with JSON
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ----------------------------------
+          TASK MODAL
+      ---------------------------------- */}
 
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-3 sm:p-5">
@@ -998,6 +1487,135 @@ export default function TasksAdmin() {
                   {error}
                 </div>
               )}
+
+              {/* JSON IMPORT / EXPORT */}
+
+              <div className="rounded-2xl border border-indigo-100 bg-indigo-50/40">
+                <button
+                  type="button"
+                  onClick={() => setJsonOpen((value) => !value)}
+                  className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+                >
+                  <span>
+                    <span className="block text-sm font-bold text-slate-900">
+                      JSON Import / Export (AI)
+                    </span>
+                    <span className="block text-xs text-slate-500">
+                      AI se task banwao, ya current task ka JSON AI se enhance karwao
+                    </span>
+                  </span>
+                  <span className="text-xs text-slate-500">{jsonOpen ? "▴" : "▾"}</span>
+                </button>
+
+                {jsonOpen && (
+                  <div className="space-y-3 border-t border-indigo-100 p-4">
+                    <div className="rounded-xl bg-white/70 p-3 text-xs leading-5 text-indigo-900">
+                      <p>
+                        <span className="font-semibold">Naya task:</span> "Copy AI prompt" →
+                        AI me topic likhkar JSON banwao → yahan paste karo → "Apply JSON".
+                      </p>
+                      <p className="mt-1">
+                        <span className="font-semibold">Enhance:</span> "Copy for AI enhance"
+                        → AI me paste karo → result yahan paste karke "Apply JSON".
+                      </p>
+                      <p className="mt-1 text-slate-500">
+                        Programs / Batches JSON se nahi bharte, unhe neeche khud select karo.
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={copyCreatePrompt}
+                        className="rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                      >
+                        Copy AI prompt
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={copyEnhancePrompt}
+                        className="rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                      >
+                        Copy for AI enhance
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={loadFormAsJson}
+                        className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        Load current form as JSON
+                      </button>
+
+                      <label className="cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                        Upload .json file
+                        <input
+                          type="file"
+                          accept=".json,application/json"
+                          onChange={handleJsonFile}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+
+                    <textarea
+                      value={jsonText}
+                      onChange={(e) => setJsonText(e.target.value)}
+                      rows={12}
+                      spellCheck={false}
+                      placeholder='{"title": "...", "submission_type": "text", ...}'
+                      className="w-full rounded-xl border border-slate-200 bg-slate-900 px-3.5 py-3 font-mono text-xs text-slate-100 outline-none focus:border-indigo-400"
+                    />
+
+                    {jsonMsg.text && (
+                      <div
+                        className={`whitespace-pre-line rounded-xl px-3 py-2.5 text-sm ${
+                          jsonMsg.type === "ok"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-red-50 text-red-600"
+                        }`}
+                      >
+                        {jsonMsg.text}
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={applyJson}
+                        disabled={!jsonText.trim()}
+                        className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                      >
+                        Apply JSON
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={copyJsonBox}
+                        disabled={!jsonText.trim()}
+                        className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                      >
+                        Copy JSON
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          downloadTextFile(
+                            jsonText,
+                            `${safeFileName(form.title)}.json`
+                          )
+                        }
+                        disabled={!jsonText.trim()}
+                        className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                      >
+                        Download
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
 
               <FormSection
                 title="1. Basic Information"
@@ -1117,12 +1735,11 @@ export default function TasksAdmin() {
                       onChange={handleChange}
                       className="form-input"
                     >
-                      <option value="Assignment">Assignment</option>
-                      <option value="Quiz">Quiz</option>
-                      <option value="Practical">Practical</option>
-                      <option value="Report">Report</option>
-                      <option value="Presentation">Presentation</option>
-                      <option value="Other">Other</option>
+                      {TASK_TYPES.map((type) => (
+                        <option key={type} value={type}>
+                          {type}
+                        </option>
+                      ))}
                     </select>
                   </Field>
 
@@ -1133,10 +1750,11 @@ export default function TasksAdmin() {
                       onChange={handleChange}
                       className="form-input"
                     >
-                      <option value="Easy">Easy</option>
-                      <option value="Medium">Medium</option>
-                      <option value="Hard">Hard</option>
-                      <option value="Advanced">Advanced</option>
+                      {DIFFICULTIES.map((level) => (
+                        <option key={level} value={level}>
+                          {level}
+                        </option>
+                      ))}
                     </select>
                   </Field>
 
