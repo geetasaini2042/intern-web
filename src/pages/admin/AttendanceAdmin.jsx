@@ -77,10 +77,6 @@ const generateDateRange = (startStr, endStr, skipSundays) => {
   return dates;
 };
 
-/* ----------------------------------
-   JSON IMPORT / EXPORT HELPERS
----------------------------------- */
-
 const isValidDateString = (value) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const [y, m, d] = value.split("-").map(Number);
@@ -104,8 +100,7 @@ const normalizeTimeValue = (value) => {
   return { value: `${String(hours).padStart(2, "0")}:${match[2]}`, valid: true };
 };
 
-// Parses pasted JSON into validated rows ready for preview / bulk save.
-const parseAttendanceJson = (text, students, records) => {
+const parseAttendanceJson = (text, students, records, selectedStudentId = "") => {
   const cleaned = String(text || "")
     .trim()
     .replace(/^```(?:json)?\s*/i, "")
@@ -127,6 +122,10 @@ const parseAttendanceJson = (text, students, records) => {
     throw new Error(`Too many records. The maximum per import is ${MAX_IMPORT_ROWS}.`);
   }
 
+  const forcedStudent = selectedStudentId
+    ? students.find((s) => String(getId(s)) === String(selectedStudentId)) || null
+    : null;
+
   const seen = new Set();
 
   return list.map((item, index) => {
@@ -134,26 +133,30 @@ const parseAttendanceJson = (text, students, records) => {
     const warnings = [];
     const source = item && typeof item === "object" ? item : {};
 
-    // Student lookup: id -> email -> name
-    const idValue = String(source.student_id ?? "").trim();
-    const emailValue = String(source.student_email ?? "").trim().toLowerCase();
-    const nameValue = String(source.student_name ?? "").trim().toLowerCase();
+    let student = forcedStudent;
 
-    const student =
-      (idValue && students.find((s) => String(getId(s)) === idValue)) ||
-      (emailValue &&
-        students.find((s) => String(s.email || "").toLowerCase() === emailValue)) ||
-      (nameValue &&
-        students.find(
-          (s) => String(s.name || s.full_name || "").toLowerCase() === nameValue
-        )) ||
-      null;
+    if (!student) {
+      const idValue = String(source.student_id ?? "").trim();
+      const emailValue = String(source.student_email ?? "").trim().toLowerCase();
+      const nameValue = String(source.student_name ?? "").trim().toLowerCase();
 
-    if (!student) errors.push("Student not found");
+      student =
+        (idValue && students.find((s) => String(getId(s)) === idValue)) ||
+        (emailValue &&
+          students.find((s) => String(s.email || "").toLowerCase() === emailValue)) ||
+        (nameValue &&
+          students.find(
+            (s) => String(s.name || s.full_name || "").toLowerCase() === nameValue
+          )) ||
+        null;
+    }
+
+    if (!student) {
+      errors.push("Student not found (select a student above or include in JSON)");
+    }
 
     const studentId = student ? String(getId(student)) : "";
 
-    // Date
     const date = String(source.date ?? source.attendance_date ?? "")
       .trim()
       .slice(0, 10);
@@ -161,20 +164,17 @@ const parseAttendanceJson = (text, students, records) => {
     if (!date) errors.push("Date is required");
     else if (!isValidDateString(date)) errors.push("Date must be in YYYY-MM-DD format");
 
-    // Status
     const status = String(source.status ?? "").trim().toLowerCase();
 
     if (!status) errors.push("Status is required");
     else if (!STATUS_OPTIONS.includes(status)) errors.push(`Invalid status "${status}"`);
 
-    // Times
     const checkIn = normalizeTimeValue(source.check_in ?? source.check_in_time);
     const checkOut = normalizeTimeValue(source.check_out ?? source.check_out_time);
 
     if (!checkIn.valid) warnings.push("Invalid check-in time was ignored");
     if (!checkOut.valid) warnings.push("Invalid check-out time was ignored");
 
-    // Duplicates inside the JSON
     if (studentId && date) {
       const key = `${studentId}|${date}`;
       if (seen.has(key)) errors.push("Duplicate student and date in this JSON");
@@ -222,6 +222,32 @@ const parseAttendanceJson = (text, students, records) => {
     };
   });
 };
+
+const SINGLE_STUDENT_AI_PROMPT = `Generate attendance and daily logbook records for 1 student across multiple dates as ONLY valid JSON (no explanation, no markdown fences).
+
+Schema:
+{
+  "records": [
+    {
+      "date": "YYYY-MM-DD",
+      "status": "present | absent | late | leave | holiday | excused",
+      "check_in": "HH:MM",
+      "check_out": "HH:MM",
+      "work_done": "Short, specific, professional logbook entry for that day",
+      "remarks": ""
+    }
+  ]
+}
+
+Rules:
+- Date range: <START_DATE> to <END_DATE> (Skip Sundays or mark as holiday if needed).
+- Use 24-hour HH:MM format with slight natural variation (e.g., check_in 09:55-10:10, check_out 15:55-16:15).
+- Leave check_in and check_out empty ("") for absent, leave, or holiday.
+- Do not include student_name or student_email.
+- Write specific, realistic progressive logbook entries in "work_done".
+
+Internship syllabus / topic / notes:
+<PASTE YOUR NOTES HERE>`;
 
 const buildAttendanceAiPrompt = (studentLines) => `Create student attendance and logbook records as ONLY valid JSON (no explanation, no markdown fences).
 
@@ -322,9 +348,9 @@ export default function AttendanceAdmin() {
   const [skipSundays, setSkipSundays] = useState(true);
   const [bulkDateRows, setBulkDateRows] = useState([]);
 
-  // JSON import / export
   const [jsonOpen, setJsonOpen] = useState(false);
   const [jsonText, setJsonText] = useState("");
+  const [jsonStudentId, setJsonStudentId] = useState("");
   const [jsonScope, setJsonScope] = useState("filtered");
   const [jsonOverwrite, setJsonOverwrite] = useState(true);
   const [jsonPreview, setJsonPreview] = useState(null);
@@ -616,10 +642,6 @@ export default function AttendanceAdmin() {
     }
   };
 
-  /* ----------------------------------
-     JSON IMPORT / EXPORT HANDLERS
-  ---------------------------------- */
-
   const recordToJson = (record) => ({
     student_id: getRecordStudentId(record),
     student_name: getStudentName(record),
@@ -643,6 +665,7 @@ export default function AttendanceAdmin() {
 
   const openJsonModal = () => {
     setJsonText("");
+    setJsonStudentId("");
     setJsonPreview(null);
     setJsonMsg({ type: "", text: "" });
     setJsonOpen(true);
@@ -685,6 +708,18 @@ export default function AttendanceAdmin() {
     );
   };
 
+  const copySingleStudentPrompt = async () => {
+    const ok = await copyToClipboard(SINGLE_STUDENT_AI_PROMPT);
+    setJsonMsg(
+      ok
+        ? {
+            type: "ok",
+            text: "1-Student AI prompt copied. Add date range & syllabus notes, paste into AI, select the student below and validate.",
+          }
+        : { type: "error", text: "Copy failed. Please copy the text manually." }
+    );
+  };
+
   const copyCreatePrompt = async () => {
     const studentLines = students
       .map((s) => {
@@ -701,7 +736,7 @@ export default function AttendanceAdmin() {
       ok
         ? {
             type: "ok",
-            text: "AI prompt with the student list copied. Add your attendance notes and paste it into your AI assistant.",
+            text: "Multi-student AI prompt with student list copied. Add your notes and paste it into your AI assistant.",
           }
         : { type: "error", text: "Copy failed. Please copy the text manually." }
     );
@@ -729,9 +764,9 @@ export default function AttendanceAdmin() {
     e.target.value = "";
   };
 
-  const validateJson = () => {
+  const runJsonValidation = (rawText, targetStudentId) => {
     try {
-      const rows = parseAttendanceJson(jsonText, students, records);
+      const rows = parseAttendanceJson(rawText, students, records, targetStudentId);
       const valid = rows.filter((r) => r.ok).length;
 
       setJsonPreview(rows);
@@ -745,6 +780,17 @@ export default function AttendanceAdmin() {
     } catch (err) {
       setJsonPreview(null);
       setJsonMsg({ type: "error", text: `Invalid JSON: ${err.message}` });
+    }
+  };
+
+  const validateJson = () => {
+    runJsonValidation(jsonText, jsonStudentId);
+  };
+
+  const handleJsonStudentChange = (newStudentId) => {
+    setJsonStudentId(newStudentId);
+    if (jsonPreview && jsonText.trim()) {
+      runJsonValidation(jsonText, newStudentId);
     }
   };
 
@@ -779,6 +825,7 @@ export default function AttendanceAdmin() {
       );
       setJsonOpen(false);
       setJsonText("");
+      setJsonStudentId("");
       setJsonPreview(null);
       await loadData();
     } catch (err) {
@@ -1276,10 +1323,6 @@ export default function AttendanceAdmin() {
         </div>
       </div>
 
-      {/* ----------------------------------
-          JSON IMPORT / EXPORT MODAL
-      ---------------------------------- */}
-
       {jsonOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 backdrop-blur-sm sm:p-5">
           <div className="flex max-h-[95vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
@@ -1289,7 +1332,7 @@ export default function AttendanceAdmin() {
                   JSON Import / Export
                 </h2>
                 <p className="mt-0.5 text-xs text-gray-500">
-                  Generate attendance with AI, or export saved records to enhance logbook entries.
+                  Import single-student multi-date JSON without student emails, or manage multi-student records.
                 </p>
               </div>
 
@@ -1304,15 +1347,46 @@ export default function AttendanceAdmin() {
             <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
               <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 p-3.5 text-xs leading-5 text-indigo-900">
                 <p>
-                  <span className="font-semibold">Create with AI:</span> copy the AI prompt (it
-                  includes your student list), add your attendance notes, paste the JSON result
-                  below, then validate and import.
+                  <span className="font-semibold">1 Student (Multiple Dates):</span> select a target
+                  student below, copy the 1-Student AI prompt, paste the date-only JSON, validate,
+                  and import. Switch students anytime to reuse the same JSON.
                 </p>
                 <p className="mt-1">
-                  <span className="font-semibold">Enhance saved records:</span> load the records
-                  as JSON, copy them with the enhance prompt, paste the improved JSON back here and
-                  import with overwrite enabled.
+                  <span className="font-semibold">Multi-Student / Enhance:</span> keep "Use student
+                  from JSON", load existing records or copy the multi-student prompt, then validate
+                  and import.
                 </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-indigo-100 bg-white p-3">
+                <div className="min-w-[220px] flex-1">
+                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+                    Target Student (Optional Override)
+                  </label>
+                  <select
+                    value={jsonStudentId}
+                    onChange={(e) => handleJsonStudentChange(e.target.value)}
+                    className="w-full rounded-lg border border-indigo-200 bg-indigo-50/40 px-3 py-2 text-xs font-medium text-gray-800 outline-none focus:border-indigo-500"
+                  >
+                    <option value="">Use student from JSON (Multi-student mode)</option>
+                    {students.map((s) => (
+                      <option key={getId(s)} value={String(getId(s))}>
+                        {s.name || s.full_name || "Unnamed Student"}
+                        {s.email ? ` — ${s.email}` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex items-end self-end">
+                  <button
+                    type="button"
+                    onClick={copySingleStudentPrompt}
+                    className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                  >
+                    Copy 1-Student AI Prompt
+                  </button>
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -1348,7 +1422,7 @@ export default function AttendanceAdmin() {
                   onClick={copyCreatePrompt}
                   className="rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
                 >
-                  Copy AI prompt (with student list)
+                  Copy Multi-Student Prompt
                 </button>
 
                 <label className="cursor-pointer rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50">
@@ -1370,7 +1444,11 @@ export default function AttendanceAdmin() {
                 }}
                 rows={10}
                 spellCheck={false}
-                placeholder='{"records": [{"student_email": "...", "date": "2026-12-07", "status": "present", "check_in": "10:00", "check_out": "16:00", "work_done": "..."}]}'
+                placeholder={
+                  jsonStudentId
+                    ? '{"records": [{"date": "2026-12-07", "status": "present", "check_in": "10:02", "check_out": "16:05", "work_done": "..."}]}'
+                    : '{"records": [{"student_email": "...", "date": "2026-12-07", "status": "present", "check_in": "10:00", "check_out": "16:00", "work_done": "..."}]}'
+                }
                 className="w-full rounded-xl border border-gray-200 bg-slate-900 px-3.5 py-3 font-mono text-xs text-slate-100 outline-none focus:border-indigo-500"
               />
 
