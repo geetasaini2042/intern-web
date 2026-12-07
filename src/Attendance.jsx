@@ -3,7 +3,6 @@ import {
   CalendarDays,
   Clock3,
   CheckCircle2,
-  XCircle,
   Coffee,
   CalendarCheck,
   ChevronLeft,
@@ -18,15 +17,18 @@ import {
   Send,
   X,
   Sun,
-  Moon
+  Moon,
+  Download
 } from "lucide-react";
 
 import { API_BASE } from "./lib/api";
+
 const API = {
   attendance: `${API_BASE}/intern/attendance`,
   checkIn: `${API_BASE}/intern/attendance/check-in`,
   checkOut: `${API_BASE}/intern/attendance/check-out`,
-  leave: `${API_BASE}/intern/attendance/leave`
+  leave: `${API_BASE}/intern/attendance/leave`,
+  report: `${API_BASE}/report/attendance`
 };
 
 function getToken() {
@@ -102,7 +104,7 @@ function normalizeAttendance(data) {
     root?.active_session ||
     today?.current_session ||
     today?.active_session ||
-    null
+    null;
 
   return {
     records: records.map((item, index) => ({
@@ -112,6 +114,7 @@ function normalizeAttendance(data) {
       checkOut: item.check_out || item.checkOut || item.checkout || item.out_time || null,
       hours: Number(item.hours ?? item.total_hours ?? item.duration_hours ?? 0),
       status: normalizeStatus(item.status),
+      workDone: item.work_done || item.logbook || "",
       remark: item.remark || item.remarks || item.note || ""
     })),
     today,
@@ -296,11 +299,15 @@ export default function Attendance() {
 
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState("");
+  const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState("");
   const [actionMessage, setActionMessage] = useState("");
 
   const [month, setMonth] = useState(new Date());
   const [timer, setTimer] = useState(0);
+
+  const [checkOutModal, setCheckOutModal] = useState(false);
+  const [workDone, setWorkDone] = useState("");
 
   const [leaveModal, setLeaveModal] = useState(false);
   const [leaveForm, setLeaveForm] = useState({
@@ -310,6 +317,7 @@ export default function Attendance() {
   });
 
   const today = localDate();
+  const monthKey = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}`;
 
   const fetchAttendance = async () => {
     setLoading(true);
@@ -317,7 +325,6 @@ export default function Attendance() {
 
     try {
       const token = getToken();
-      const monthKey = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}`;
 
       const response = await fetch(`${API.attendance}?month=${monthKey}`, {
         headers: {
@@ -450,13 +457,52 @@ export default function Attendance() {
     setMonth(current => new Date(current.getFullYear(), current.getMonth() + offset, 1));
   };
 
-  const sendAttendanceAction = async (action) => {
+  const downloadReport = async () => {
+    setDownloading(true);
+    setError("");
+
+    try {
+      const token = getToken();
+      const response = await fetch(`${API.report}?month=${monthKey}`, {
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error("Unable to download attendance & logbook PDF.");
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `Attendance_Logbook_${monthKey}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err.message || "Download failed.");
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const sendAttendanceAction = async (action, workDoneText = "") => {
     setActionLoading(action);
     setError("");
     setActionMessage("");
 
     try {
       const token = getToken();
+      const bodyPayload = {
+        date: today,
+        timestamp: new Date().toISOString(),
+        ...(action === "check-out"
+          ? { work_done: workDoneText, logbook: workDoneText }
+          : {})
+      };
 
       const response = await fetch(
         action === "check-in" ? API.checkIn : API.checkOut,
@@ -467,10 +513,7 @@ export default function Attendance() {
             Accept: "application/json",
             ...(token ? { Authorization: `Bearer ${token}` } : {})
           },
-          body: JSON.stringify({
-            date: today,
-            timestamp: new Date().toISOString()
-          })
+          body: JSON.stringify(bodyPayload)
         }
       );
 
@@ -490,8 +533,13 @@ export default function Attendance() {
         result.message ||
           (action === "check-in"
             ? "Check-in recorded successfully."
-            : "Check-out recorded successfully.")
+            : "Check-out & logbook recorded successfully.")
       );
+
+      if (action === "check-out") {
+        setCheckOutModal(false);
+        setWorkDone("");
+      }
 
       await fetchAttendance();
     } catch (err) {
@@ -499,6 +547,15 @@ export default function Attendance() {
     } finally {
       setActionLoading("");
     }
+  };
+
+  const handleCheckOutSubmit = async (e) => {
+    e.preventDefault();
+    if (!workDone.trim()) {
+      setError("Please describe what you worked on today before checking out.");
+      return;
+    }
+    await sendAttendanceAction("check-out", workDone.trim());
   };
 
   const submitLeaveRequest = async (e) => {
@@ -541,11 +598,6 @@ export default function Attendance() {
     }
   };
 
-  const getCurrentMonthRecords = records.filter(r => {
-    const recordMonth = r.date?.slice(0, 7);
-    return recordMonth === `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}`;
-  });
-
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -554,26 +606,40 @@ export default function Attendance() {
             Attendance
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Track your internship working hours and attendance.
+            Track your internship working hours, attendance and daily logbook.
           </p>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={downloadReport}
+            disabled={downloading}
+            className="flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
+            title="Download Attendance & Logbook PDF"
+          >
+            {downloading ? (
+              <LoaderCircle size={14} className="animate-spin" />
+            ) : (
+              <Download size={14} />
+            )}
+            Attendance & Logbook
+          </button>
+
           <button
             onClick={() => setLeaveModal(true)}
-            className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
-            <FileText size={16} />
+            <FileText size={15} />
             Request Leave
           </button>
 
           <button
             onClick={fetchAttendance}
             disabled={loading}
-            className="flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2.5 text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+            className="flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50 disabled:opacity-50"
             title="Refresh"
           >
-            <RefreshCw size={17} className={loading ? "animate-spin" : ""} />
+            <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
           </button>
         </div>
       </div>
@@ -681,7 +747,10 @@ export default function Attendance() {
 
                 {isCheckedIn ? (
                   <button
-                    onClick={() => sendAttendanceAction("check-out")}
+                    onClick={() => {
+                      setError("");
+                      setCheckOutModal(true);
+                    }}
                     disabled={!!actionLoading}
                     className="flex items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-red-700 disabled:opacity-50"
                   >
@@ -752,7 +821,7 @@ export default function Attendance() {
 
                   <p className="text-xs font-medium text-slate-700">
                     {isCheckedIn
-                      ? "Your working session is active. Remember to check out when finished."
+                      ? "Your working session is active. Remember to fill your work log and check out when finished."
                       : todayCheckOut
                       ? "Today's working session is complete."
                       : "Check in when you begin your internship work."}
@@ -807,10 +876,10 @@ export default function Attendance() {
             <div className="flex flex-col justify-between gap-3 border-b border-slate-100 p-5 sm:flex-row sm:items-center">
               <div>
                 <h2 className="font-semibold text-slate-900">
-                  Attendance History
+                  Attendance & Logbook History
                 </h2>
                 <p className="mt-1 text-xs text-slate-500">
-                  Daily attendance records
+                  Daily attendance records and work logs
                 </p>
               </div>
 
@@ -838,8 +907,9 @@ export default function Attendance() {
                         <th className="px-5 py-3 text-xs font-semibold text-slate-500">Date</th>
                         <th className="px-5 py-3 text-xs font-semibold text-slate-500">Check-in</th>
                         <th className="px-5 py-3 text-xs font-semibold text-slate-500">Check-out</th>
-                        <th className="px-5 py-3 text-xs font-semibold text-slate-500">Working Hours</th>
+                        <th className="px-5 py-3 text-xs font-semibold text-slate-500">Hours</th>
                         <th className="px-5 py-3 text-xs font-semibold text-slate-500">Status</th>
+                        <th className="px-5 py-3 text-xs font-semibold text-slate-500">Work Done (Logbook)</th>
                         <th className="px-5 py-3 text-xs font-semibold text-slate-500">Remark</th>
                       </tr>
                     </thead>
@@ -850,7 +920,7 @@ export default function Attendance() {
                           key={record.id}
                           className="border-b border-slate-50 transition hover:bg-slate-50/70"
                         >
-                          <td className="px-5 py-4 text-sm font-medium text-slate-800">
+                          <td className="whitespace-nowrap px-5 py-4 text-sm font-medium text-slate-800">
                             {record.date
                               ? new Date(`${record.date}T00:00:00`).toLocaleDateString("en-IN", {
                                   day: "2-digit",
@@ -860,15 +930,15 @@ export default function Attendance() {
                               : "--"}
                           </td>
 
-                          <td className="px-5 py-4 text-sm text-slate-600">
+                          <td className="whitespace-nowrap px-5 py-4 text-sm text-slate-600">
                             {formatTime(record.checkIn)}
                           </td>
 
-                          <td className="px-5 py-4 text-sm text-slate-600">
+                          <td className="whitespace-nowrap px-5 py-4 text-sm text-slate-600">
                             {formatTime(record.checkOut)}
                           </td>
 
-                          <td className="px-5 py-4 text-sm font-medium text-slate-800">
+                          <td className="whitespace-nowrap px-5 py-4 text-sm font-medium text-slate-800">
                             {formatHours(record.hours)}
                           </td>
 
@@ -876,7 +946,14 @@ export default function Attendance() {
                             <StatusBadge status={record.status} />
                           </td>
 
-                          <td className="max-w-[200px] truncate px-5 py-4 text-xs text-slate-500">
+                          <td
+                            title={record.workDone || ""}
+                            className="max-w-[240px] truncate px-5 py-4 text-xs text-slate-700"
+                          >
+                            {record.workDone || "—"}
+                          </td>
+
+                          <td className="max-w-[160px] truncate px-5 py-4 text-xs text-slate-500">
                             {record.remark || "—"}
                           </td>
                         </tr>
@@ -925,6 +1002,17 @@ export default function Attendance() {
                         </div>
                       </div>
 
+                      {record.workDone && (
+                        <div className="mt-2.5 rounded-lg bg-slate-50 p-2.5">
+                          <p className="text-[10px] font-semibold text-slate-500">
+                            Work Done
+                          </p>
+                          <p className="mt-0.5 text-xs text-slate-700">
+                            {record.workDone}
+                          </p>
+                        </div>
+                      )}
+
                       {record.remark && (
                         <p className="mt-2 text-xs text-slate-500">
                           {record.remark}
@@ -968,6 +1056,71 @@ export default function Attendance() {
             </div>
           )}
         </>
+      )}
+
+      {checkOutModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl sm:p-6">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-slate-900">
+                Daily Work Logbook
+              </h2>
+
+              <button
+                onClick={() => setCheckOutModal(false)}
+                className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <p className="mt-1 text-sm text-slate-500">
+              Before checking out, briefly write what you worked on today.
+            </p>
+
+            <form onSubmit={handleCheckOutSubmit} className="mt-5 space-y-4">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-700">
+                  Work Done Today *
+                </label>
+
+                <textarea
+                  required
+                  rows={4}
+                  maxLength={600}
+                  value={workDone}
+                  onChange={e => setWorkDone(e.target.value)}
+                  placeholder="e.g., Completed HTML forms task, practiced CSS flexbox layout..."
+                  className="w-full resize-none rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+                />
+              </div>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCheckOutModal(false)}
+                  disabled={actionLoading === "check-out"}
+                  className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={actionLoading === "check-out"}
+                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                >
+                  {actionLoading === "check-out" ? (
+                    <LoaderCircle size={16} className="animate-spin" />
+                  ) : (
+                    <LogOut size={16} />
+                  )}
+                  Submit & Check Out
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {leaveModal && (
