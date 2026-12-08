@@ -18,7 +18,8 @@ import {
   X,
   Sun,
   Moon,
-  Download
+  Download,
+  Lock
 } from "lucide-react";
 
 import { API_BASE } from "./lib/api";
@@ -40,10 +41,7 @@ function getToken() {
 }
 
 function localDate(date = new Date()) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+  return date.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 }
 
 function formatTime(value) {
@@ -56,7 +54,8 @@ function formatTime(value) {
   return date.toLocaleTimeString("en-IN", {
     hour: "2-digit",
     minute: "2-digit",
-    hour12: true
+    hour12: true,
+    timeZone: "Asia/Kolkata"
   });
 }
 
@@ -106,7 +105,14 @@ function normalizeAttendance(data) {
     today?.active_session ||
     null;
 
+  const batchStatus = String(root?.batch_status || "active").toLowerCase();
+  const isBatchCompleted = Boolean(root?.is_batch_completed) || batchStatus === "completed";
+
   return {
+    batchId: root?.batch_id || "",
+    batchName: root?.batch_name || "",
+    batchStatus,
+    isBatchCompleted,
     records: records.map((item, index) => ({
       id: item.id || item._id || `attendance-${index}`,
       date: item.date || item.attendance_date || item.day || "",
@@ -296,6 +302,11 @@ export default function Attendance() {
   const [session, setSession] = useState(null);
   const [summary, setSummary] = useState({});
   const [leaves, setLeaves] = useState([]);
+  const [batchInfo, setBatchInfo] = useState({
+    batchName: "",
+    batchStatus: "active",
+    isBatchCompleted: false
+  });
 
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState("");
@@ -349,6 +360,11 @@ export default function Attendance() {
       setSession(normalized.session);
       setSummary(normalized.summary);
       setLeaves(normalized.leaves);
+      setBatchInfo({
+        batchName: normalized.batchName,
+        batchStatus: normalized.batchStatus,
+        isBatchCompleted: normalized.isBatchCompleted
+      });
     } catch (err) {
       setError(err.message || "Unable to load attendance.");
     } finally {
@@ -394,6 +410,7 @@ export default function Attendance() {
   const todayRecord = records.find(record => record.date === today);
 
   const isCheckedIn = Boolean(session);
+  const isBatchLocked = batchInfo.isBatchCompleted || batchInfo.batchStatus === "inactive";
 
   const todayCheckIn =
     todayRecord?.checkIn ||
@@ -463,7 +480,6 @@ export default function Attendance() {
 
     try {
       const token = getToken();
-      // const response = await fetch(`${API.report}?month=${monthKey}`, {
       const response = await fetch(`${API.report}`, {
         headers: {
           ...(token ? { Authorization: `Bearer ${token}` } : {})
@@ -478,7 +494,7 @@ export default function Attendance() {
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `Logbook_${monthKey}.pdf`;
+      link.download = `Attendance_Logbook_${today}.pdf`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -491,6 +507,8 @@ export default function Attendance() {
   };
 
   const sendAttendanceAction = async (action, workDoneText = "") => {
+    if (isBatchLocked) return;
+
     setActionLoading(action);
     setError("");
     setActionMessage("");
@@ -561,6 +579,7 @@ export default function Attendance() {
 
   const submitLeaveRequest = async (e) => {
     e.preventDefault();
+    if (isBatchLocked) return;
 
     setActionLoading("leave");
     setError("");
@@ -603,9 +622,22 @@ export default function Attendance() {
     <div className="mx-auto max-w-7xl space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Attendance
-          </h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              Attendance
+            </h1>
+            {batchInfo.batchName && (
+              <span className="rounded-full bg-slate-100 px-3 py-0.5 text-xs font-semibold text-slate-700">
+                {batchInfo.batchName}
+              </span>
+            )}
+            {batchInfo.isBatchCompleted && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                <CheckCircle2 size={13} />
+                Batch Completed
+              </span>
+            )}
+          </div>
           <p className="mt-1 text-sm text-slate-500">
             Track your internship working hours, attendance and daily logbook.
           </p>
@@ -616,7 +648,7 @@ export default function Attendance() {
             onClick={downloadReport}
             disabled={downloading}
             className="flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
-            title="Download Attendance & Logbook PDF"
+            title="Download Complete Attendance & Logbook PDF"
           >
             {downloading ? (
               <LoaderCircle size={14} className="animate-spin" />
@@ -626,13 +658,15 @@ export default function Attendance() {
             Attendance & Logbook
           </button>
 
-          <button
-            onClick={() => setLeaveModal(true)}
-            className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-          >
-            <FileText size={15} />
-            Request Leave
-          </button>
+          {!isBatchLocked && (
+            <button
+              onClick={() => setLeaveModal(true)}
+              className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <FileText size={15} />
+              Request Leave
+            </button>
+          )}
 
           <button
             onClick={fetchAttendance}
@@ -644,6 +678,24 @@ export default function Attendance() {
           </button>
         </div>
       </div>
+
+      {isBatchLocked && (
+        <div className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4">
+          <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-emerald-700" />
+          <div>
+            <p className="text-sm font-semibold text-emerald-900">
+              {batchInfo.isBatchCompleted
+                ? "Internship Batch Completed"
+                : "Batch Inactive"}
+            </p>
+            <p className="mt-0.5 text-xs text-emerald-800">
+              {batchInfo.isBatchCompleted
+                ? "Your internship batch has been marked as completed. Attendance marking is now closed, and you can download your complete Attendance & Logbook PDF anytime."
+                : "Your internship batch is currently inactive. Attendance marking is disabled."}
+            </p>
+          </div>
+        </div>
+      )}
 
       {error && (
         <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4">
@@ -728,7 +780,7 @@ export default function Attendance() {
                       Today's Attendance
                     </h2>
 
-                    {isCheckedIn && (
+                    {isCheckedIn && !isBatchLocked && (
                       <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-semibold text-emerald-700">
                         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
                         ACTIVE
@@ -741,12 +793,18 @@ export default function Attendance() {
                       weekday: "long",
                       day: "numeric",
                       month: "long",
-                      year: "numeric"
+                      year: "numeric",
+                      timeZone: "Asia/Kolkata"
                     })}
                   </p>
                 </div>
 
-                {isCheckedIn ? (
+                {isBatchLocked ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 px-4 py-2.5 text-xs font-semibold text-slate-600">
+                    <Lock size={14} />
+                    {batchInfo.isBatchCompleted ? "Batch Completed" : "Attendance Closed"}
+                  </span>
+                ) : isCheckedIn ? (
                   <button
                     onClick={() => {
                       setError("");
@@ -805,7 +863,7 @@ export default function Attendance() {
                     Working time
                   </div>
                   <p className="mt-2 text-lg font-bold text-slate-900">
-                    {isCheckedIn
+                    {isCheckedIn && !isBatchLocked
                       ? formatDuration(timer)
                       : formatHours(todayHours)}
                   </p>
@@ -814,14 +872,18 @@ export default function Attendance() {
 
               <div className="mt-5 rounded-xl border border-slate-100 p-3">
                 <div className="flex items-center gap-2">
-                  {isCheckedIn ? (
+                  {isBatchLocked ? (
+                    <Lock size={17} className="text-emerald-600" />
+                  ) : isCheckedIn ? (
                     <Sun size={17} className="text-amber-500" />
                   ) : (
                     <Moon size={17} className="text-slate-400" />
                   )}
 
                   <p className="text-xs font-medium text-slate-700">
-                    {isCheckedIn
+                    {isBatchLocked
+                      ? "Your internship batch is completed. No further attendance check-ins are required."
+                      : isCheckedIn
                       ? "Your working session is active. Remember to fill your work log and check out when finished."
                       : todayCheckOut
                       ? "Today's working session is complete."
@@ -1059,7 +1121,7 @@ export default function Attendance() {
         </>
       )}
 
-      {checkOutModal && (
+      {checkOutModal && !isBatchLocked && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl sm:p-6">
             <div className="flex items-center justify-between">
@@ -1124,7 +1186,7 @@ export default function Attendance() {
         </div>
       )}
 
-      {leaveModal && (
+      {leaveModal && !isBatchLocked && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl sm:p-6">
             <div className="flex items-center justify-between">
