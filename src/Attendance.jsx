@@ -463,7 +463,8 @@ export default function Attendance() {
 
     try {
       const token = getToken();
-      const response = await fetch(`${API.report}?month=${monthKey}`, {
+      // const response = await fetch(`${API.report}?month=${monthKey}`, {
+      const response = await fetch(`${API.report}`, {
         headers: {
           ...(token ? { Authorization: `Bearer ${token}` } : {})
         }
@@ -477,7 +478,7 @@ export default function Attendance() {
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `Attendance_Logbook_${monthKey}.pdf`;
+      link.download = `Logbook_${monthKey}.pdf`;
       document.body.appendChild(link);
       link.click();
       link.remove();
