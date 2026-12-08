@@ -93,7 +93,7 @@ const parseAttendanceJson = (
   text,
   students,
   records,
-  targetMode = "json",
+  targetMode = "multi",
   selectedStudentId = "",
   selectedBatchId = ""
 ) => {
@@ -136,7 +136,7 @@ const parseAttendanceJson = (
     const warnings = [];
 
     if (!student) {
-      errors.push("Student not found");
+      errors.push("Invalid or missing student_id");
     }
 
     const studentId = student ? String(getId(student)) : "";
@@ -164,7 +164,7 @@ const parseAttendanceJson = (
 
     if (studentId && date) {
       const key = `${studentId}|${date}`;
-      if (seen.has(key)) errors.push("Duplicate student + date in JSON");
+      if (seen.has(key)) errors.push("Duplicate student_id + date in JSON");
       seen.add(key);
     }
 
@@ -186,7 +186,7 @@ const parseAttendanceJson = (
       display: {
         student_name: student
           ? student.name || student.full_name || "Unnamed Student"
-          : String(source.student_name || source.student_email || "—"),
+          : String(source.student_id || "—"),
         date,
         status,
         check_in: checkIn.value,
@@ -224,18 +224,8 @@ const parseAttendanceJson = (
         throw new Error(`Maximum ${MAX_IMPORT_ROWS} rows allowed per import.`);
       }
       const idValue = String(source.student_id ?? "").trim();
-      const emailValue = String(source.student_email ?? "").trim().toLowerCase();
-      const nameValue = String(source.student_name ?? "").trim().toLowerCase();
-
       const student =
-        (idValue && students.find((s) => String(getId(s)) === idValue)) ||
-        (emailValue &&
-          students.find((s) => String(s.email || "").toLowerCase() === emailValue)) ||
-        (nameValue &&
-          students.find(
-            (s) => String(s.name || s.full_name || "").toLowerCase() === nameValue
-          )) ||
-        null;
+        (idValue && students.find((s) => String(getId(s)) === idValue)) || null;
 
       processEntry(source, student, counter++);
     }
@@ -264,7 +254,7 @@ Rules:
 - Date range: <START_DATE> to <END_DATE> (Skip Sundays or mark as holiday if needed).
 - Use 24-hour HH:MM format with slight natural variation (e.g., 09:55-10:10 to 15:55-16:15).
 - Leave check_in and check_out empty ("") for absent, leave, or holiday.
-- Do not include student_name or student_email.
+- Do not include student_id, student_name or student_email.
 
 Syllabus / notes:
 <PASTE YOUR NOTES HERE>`;
@@ -275,8 +265,7 @@ Schema:
 {
   "records": [
     {
-      "student_email": "student@example.com",
-      "student_name": "Student Name",
+      "student_id": "EXACT_STUDENT_ID_FROM_LIST",
       "date": "YYYY-MM-DD",
       "status": "present | absent | half day | late | leave | holiday | excused",
       "check_in": "HH:MM",
@@ -288,18 +277,18 @@ Schema:
 }
 
 Rules:
-- Identify every student by the exact "student_email" from the list below.
+- Identify every student ONLY by the exact "student_id" from the list below. Do not use email.
 - Use 24-hour HH:MM for times. Leave check_in and check_out empty for absent, leave or holiday.
 - One record per student per date.
 
-Students (name | email | batch):
+Students (student_id | name | batch):
 ${studentLines}
 
 Attendance notes:
 <PASTE YOUR NOTES HERE>`;
 
 const ATTENDANCE_ENHANCE_PROMPT = `Improve the "work_done" logbook entries in the following attendance JSON so they are clear, specific and professional.
-Do not change students, dates, statuses or times. Keep the exact same schema and keys. Return ONLY valid JSON (no explanation, no markdown fences).
+Do not change student_id, dates, statuses or times. Keep the exact same schema and keys. Return ONLY valid JSON (no explanation, no markdown fences).
 
 JSON:
 `;
@@ -378,11 +367,11 @@ export default function AttendanceAdmin() {
   const [bulkRemarks, setBulkRemarks] = useState("");
   const [bulkOverwrite, setBulkOverwrite] = useState(true);
 
-  const [jsonText, setJsonText] = useState("");
-  const [jsonTargetMode, setJsonTargetMode] = useState("json");
+  const [jsonMode, setJsonMode] = useState("student");
   const [jsonStudentId, setJsonStudentId] = useState("");
   const [jsonBatchId, setJsonBatchId] = useState("");
   const [jsonScope, setJsonScope] = useState("filtered");
+  const [jsonText, setJsonText] = useState("");
   const [jsonOverwrite, setJsonOverwrite] = useState(true);
   const [jsonPreview, setJsonPreview] = useState(null);
   const [jsonMsg, setJsonMsg] = useState({ type: "", text: "" });
@@ -687,10 +676,6 @@ export default function AttendanceAdmin() {
 
   const recordToJson = (record) => ({
     student_id: getRecordStudentId(record),
-    student_name: getStudentName(record),
-    student_email: getStudentEmail(record),
-    batch_id: record.batch_id || "",
-    batch_name: record.batch_name || getBatchName(record.batch_id),
     date: getRecordDate(record),
     status: getStatus(record),
     check_in: record.check_in || "",
@@ -703,24 +688,59 @@ export default function AttendanceAdmin() {
   const buildExportJson = () =>
     JSON.stringify({ records: exportSource.map(recordToJson) }, null, 2);
 
-  const loadRecordsAsJson = () => {
-    if (exportSource.length === 0) {
-      setJsonMsg({ type: "error", text: "No records available for the selected scope." });
+  const handleSmartCopyPrompt = async () => {
+    if (jsonMode === "student" || jsonMode === "batch") {
+      const ok = await copyToClipboard(DATE_ONLY_AI_PROMPT);
+      setJsonMsg(
+        ok
+          ? {
+              type: "ok",
+              text: "AI Prompt copied! Paste it into ChatGPT/Gemini, then paste the generated JSON in Step 2.",
+            }
+          : { type: "error", text: "Copy failed. Please try again." }
+      );
       return;
     }
-    setJsonText(buildExportJson());
-    setJsonTargetMode("json");
-    setJsonPreview(null);
-    setJsonMsg({ type: "ok", text: `${exportSource.length} record(s) loaded.` });
-  };
 
-  const copyPrompt = async (text, okMessage) => {
-    const ok = await copyToClipboard(text);
-    setJsonMsg(
-      ok
-        ? { type: "ok", text: okMessage }
-        : { type: "error", text: "Copy failed. Please copy manually." }
-    );
+    if (jsonMode === "multi") {
+      const lines = students
+        .map(
+          (s) =>
+            `- ${getId(s)} | ${s.name || s.full_name} | ${getBatchName(s.batch_id)}`
+        )
+        .join("\n");
+      const ok = await copyToClipboard(buildMultiStudentAiPrompt(lines));
+      setJsonMsg(
+        ok
+          ? {
+              type: "ok",
+              text: "Multi-Student AI Prompt (with student_id list) copied! Paste into AI, then paste result in Step 2.",
+            }
+          : { type: "error", text: "Copy failed. Please try again." }
+      );
+      return;
+    }
+
+    if (jsonMode === "enhance") {
+      if (exportSource.length === 0) {
+        setJsonMsg({
+          type: "error",
+          text: "No existing records found for the selected scope.",
+        });
+        return;
+      }
+      const exported = buildExportJson();
+      setJsonText(exported);
+      const ok = await copyToClipboard(`${ATTENDANCE_ENHANCE_PROMPT}${exported}`);
+      setJsonMsg(
+        ok
+          ? {
+              type: "ok",
+              text: `${exportSource.length} record(s) + Enhance Prompt copied! Paste into AI, then paste the improved JSON in Step 2.`,
+            }
+          : { type: "error", text: "Copy failed. Please try again." }
+      );
+    }
   };
 
   const handleJsonFile = (e) => {
@@ -741,7 +761,7 @@ export default function AttendanceAdmin() {
         jsonText,
         students,
         records,
-        jsonTargetMode,
+        jsonMode,
         jsonStudentId,
         jsonBatchId
       );
@@ -752,7 +772,7 @@ export default function AttendanceAdmin() {
         text:
           valid > 0
             ? `${valid} of ${rows.length} record(s) are valid and ready to import.`
-            : "No valid records found. Check errors below.",
+            : "No valid records found. Check the errors in the preview below.",
       });
     } catch (err) {
       setJsonPreview(null);
@@ -927,7 +947,7 @@ export default function AttendanceAdmin() {
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search student, email or work..."
+                  placeholder="Search student, ID or work..."
                   className={inputClass}
                 />
                 <input
@@ -1580,195 +1600,201 @@ export default function AttendanceAdmin() {
         )}
 
         {activeTab === "json" && (
-          <div className="space-y-4 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-6">
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-              <div>
-                <label className={labelClass}>Import Target Mode</label>
-                <select
-                  value={jsonTargetMode}
-                  onChange={(e) => {
-                    setJsonTargetMode(e.target.value);
-                    setJsonPreview(null);
-                  }}
-                  className={inputClass}
-                >
-                  <option value="json">Match Student from JSON (Multi-Student)</option>
-                  <option value="student">Apply Date-Only JSON to 1 Student</option>
-                  <option value="batch">Apply Date-Only JSON to Entire Batch</option>
-                </select>
-              </div>
-
-              {jsonTargetMode === "student" && (
-                <div>
-                  <label className={labelClass}>Select Target Student</label>
-                  <select
-                    value={jsonStudentId}
-                    onChange={(e) => {
-                      setJsonStudentId(e.target.value);
+          <div className="space-y-5 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-6">
+            <div>
+              <h3 className="text-sm font-bold text-gray-900">
+                Step 1: Choose What You Want To Do
+              </h3>
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {[
+                  {
+                    id: "student",
+                    title: "1 Student",
+                    desc: "Generate dates via AI & apply to 1 student.",
+                  },
+                  {
+                    id: "batch",
+                    title: "Entire Batch",
+                    desc: "Generate dates via AI & apply to all students in 1 batch.",
+                  },
+                  {
+                    id: "multi",
+                    title: "Multi-Student",
+                    desc: "Import different dates for different students via student_id.",
+                  },
+                  {
+                    id: "enhance",
+                    title: "Enhance Existing",
+                    desc: "Export current records & improve logbook text via AI.",
+                  },
+                ].map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      setJsonMode(m.id);
                       setJsonPreview(null);
+                      setJsonMsg({ type: "", text: "" });
                     }}
-                    className={inputClass}
+                    className={`rounded-2xl border p-3.5 text-left transition ${
+                      jsonMode === m.id
+                        ? "border-indigo-600 bg-indigo-50/50 ring-1 ring-indigo-600"
+                        : "border-gray-200 bg-white hover:bg-gray-50"
+                    }`}
                   >
-                    <option value="">Choose student...</option>
-                    {students.map((s) => (
-                      <option key={getId(s)} value={String(getId(s))}>
-                        {s.name || s.full_name} — {s.email}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              {jsonTargetMode === "batch" && (
-                <div>
-                  <label className={labelClass}>Select Target Batch</label>
-                  <select
-                    value={jsonBatchId}
-                    onChange={(e) => {
-                      setJsonBatchId(e.target.value);
-                      setJsonPreview(null);
-                    }}
-                    className={inputClass}
-                  >
-                    <option value="">Choose batch...</option>
-                    {batches.map((b) => (
-                      <option key={getId(b)} value={String(getId(b))}>
-                        {b.name || b.title}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-end gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    copyPrompt(
-                      DATE_ONLY_AI_PROMPT,
-                      "Date-Only AI prompt copied. Paste result below and select 1 Student or 1 Batch."
-                    )
-                  }
-                  className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
-                >
-                  Copy Date-Only AI Prompt
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const lines = students
-                      .map(
-                        (s) =>
-                          `- ${s.name || s.full_name} | ${s.email || "no email"} | ${getBatchName(
-                            s.batch_id
-                          )}`
-                      )
-                      .join("\n");
-                    copyPrompt(
-                      buildMultiStudentAiPrompt(lines),
-                      "Multi-Student AI prompt copied."
-                    );
-                  }}
-                  className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
-                >
-                  Copy Multi-Student Prompt
-                </button>
+                    <p className="text-sm font-bold text-gray-900">{m.title}</p>
+                    <p className="mt-1 text-xs text-gray-500">{m.desc}</p>
+                  </button>
+                ))}
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">
-              <select
-                value={jsonScope}
-                onChange={(e) => setJsonScope(e.target.value)}
-                className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs outline-none"
-              >
-                <option value="filtered">Filtered Records ({filteredRecords.length})</option>
-                <option value="all">All Records ({records.length})</option>
-              </select>
+            <div className="flex flex-col gap-3 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-4 sm:flex-row sm:items-end sm:justify-between">
+              <div className="flex-1">
+                {jsonMode === "student" && (
+                  <div>
+                    <label className={labelClass}>Select Target Student *</label>
+                    <select
+                      value={jsonStudentId}
+                      onChange={(e) => {
+                        setJsonStudentId(e.target.value);
+                        setJsonPreview(null);
+                      }}
+                      className={inputClass}
+                    >
+                      <option value="">Choose a student...</option>
+                      {students.map((s) => (
+                        <option key={getId(s)} value={String(getId(s))}>
+                          {s.name || s.full_name} ({getBatchName(s.batch_id)})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {jsonMode === "batch" && (
+                  <div>
+                    <label className={labelClass}>Select Target Batch *</label>
+                    <select
+                      value={jsonBatchId}
+                      onChange={(e) => {
+                        setJsonBatchId(e.target.value);
+                        setJsonPreview(null);
+                      }}
+                      className={inputClass}
+                    >
+                      <option value="">Choose a batch...</option>
+                      {batches.map((b) => (
+                        <option key={getId(b)} value={String(getId(b))}>
+                          {b.name || b.title} ({b.students_count ?? 0} students)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {jsonMode === "multi" && (
+                  <p className="text-xs font-medium text-indigo-900">
+                    Click the button to copy the AI prompt containing all{" "}
+                    <span className="font-bold">{students.length} students</span> with their exact{" "}
+                    <span className="font-mono font-bold">student_id</span>.
+                  </p>
+                )}
+
+                {jsonMode === "enhance" && (
+                  <div>
+                    <label className={labelClass}>Records Scope</label>
+                    <select
+                      value={jsonScope}
+                      onChange={(e) => setJsonScope(e.target.value)}
+                      className={inputClass}
+                    >
+                      <option value="filtered">
+                        Filtered Records ({filteredRecords.length})
+                      </option>
+                      <option value="all">All Records ({records.length})</option>
+                    </select>
+                  </div>
+                )}
+              </div>
 
               <button
                 type="button"
-                onClick={loadRecordsAsJson}
-                className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                onClick={handleSmartCopyPrompt}
+                className="shrink-0 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
               >
-                Load Existing as JSON
+                {jsonMode === "enhance"
+                  ? "Copy Records + Enhance Prompt"
+                  : "Copy AI Prompt"}
               </button>
+            </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  if (exportSource.length === 0) {
-                    setJsonMsg({ type: "error", text: "No records to enhance." });
-                    return;
-                  }
-                  copyPrompt(
-                    `${ATTENDANCE_ENHANCE_PROMPT}${buildExportJson()}`,
-                    "Enhance prompt + JSON copied."
-                  );
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-gray-900">
+                  Step 2: Paste Generated JSON
+                </h3>
+                <div className="flex items-center gap-2">
+                  <label className="cursor-pointer rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50">
+                    Upload .json
+                    <input
+                      type="file"
+                      accept=".json,application/json"
+                      onChange={handleJsonFile}
+                      className="hidden"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => downloadTextFile(jsonText, `attendance-${TODAY}.json`)}
+                    disabled={!jsonText.trim()}
+                    className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-40"
+                  >
+                    Download
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setJsonText("");
+                      setJsonPreview(null);
+                      setJsonMsg({ type: "", text: "" });
+                    }}
+                    disabled={!jsonText.trim()}
+                    className="rounded-lg px-3 py-1.5 text-xs font-semibold text-gray-500 hover:bg-gray-100 disabled:opacity-40"
+                  >
+                    Clear
+                  </button>
+                </div>
+              </div>
+
+              <textarea
+                value={jsonText}
+                onChange={(e) => {
+                  setJsonText(e.target.value);
+                  setJsonPreview(null);
                 }}
-                className="rounded-lg border border-indigo-200 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
-              >
-                Copy AI Enhance Prompt
-              </button>
-
-              <label className="cursor-pointer rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50">
-                Upload .json
-                <input
-                  type="file"
-                  accept=".json,application/json"
-                  onChange={handleJsonFile}
-                  className="hidden"
-                />
-              </label>
+                rows={8}
+                spellCheck={false}
+                placeholder={
+                  jsonMode === "student" || jsonMode === "batch"
+                    ? '{"records": [{"date": "2026-12-08", "status": "present", "check_in": "10:00", "check_out": "16:00", "work_done": "..."}]}'
+                    : '{"records": [{"student_id": "...", "date": "2026-12-08", "status": "present", "check_in": "10:00", "check_out": "16:00", "work_done": "..."}]}'
+                }
+                className="w-full rounded-xl border border-gray-200 bg-slate-900 px-4 py-3 font-mono text-xs text-slate-100 outline-none focus:border-indigo-500"
+              />
             </div>
 
-            <textarea
-              value={jsonText}
-              onChange={(e) => {
-                setJsonText(e.target.value);
-                setJsonPreview(null);
-              }}
-              rows={9}
-              spellCheck={false}
-              placeholder='{"records": [{"date": "2026-12-08", "status": "present", "check_in": "10:00", "check_out": "16:00", "work_done": "..."}]}'
-              className="w-full rounded-xl border border-gray-200 bg-slate-900 px-4 py-3 font-mono text-xs text-slate-100 outline-none focus:border-indigo-500"
-            />
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4">
+              <div className="flex items-center gap-3">
                 <button
                   type="button"
                   onClick={runJsonValidation}
                   disabled={!jsonText.trim()}
-                  className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                  className="rounded-xl bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-gray-800 disabled:opacity-40"
                 >
-                  Validate & Preview
+                  Step 3: Validate & Preview
                 </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    downloadTextFile(jsonText, `attendance-${TODAY}.json`)
-                  }
-                  disabled={!jsonText.trim()}
-                  className="rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-                >
-                  Download
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setJsonText("");
-                    setJsonPreview(null);
-                    setJsonMsg({ type: "", text: "" });
-                  }}
-                  disabled={!jsonText.trim()}
-                  className="rounded-xl px-4 py-2.5 text-sm font-medium text-gray-500 hover:bg-gray-100 disabled:opacity-50"
-                >
-                  Clear
-                </button>
-              </div>
 
-              <div className="flex items-center gap-3">
                 <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-gray-700">
                   <input
                     type="checkbox"
@@ -1778,16 +1804,16 @@ export default function AttendanceAdmin() {
                   />
                   Overwrite existing
                 </label>
-
-                <button
-                  type="button"
-                  onClick={importJsonRecords}
-                  disabled={saving || validPreviewRows.length === 0}
-                  className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-                >
-                  {saving ? "Importing..." : `Import (${validPreviewRows.length})`}
-                </button>
               </div>
+
+              <button
+                type="button"
+                onClick={importJsonRecords}
+                disabled={saving || validPreviewRows.length === 0}
+                className="rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-40"
+              >
+                {saving ? "Importing..." : `Import (${validPreviewRows.length})`}
+              </button>
             </div>
 
             {jsonMsg.text && (
@@ -1805,7 +1831,7 @@ export default function AttendanceAdmin() {
             {jsonPreview && (
               <div className="overflow-hidden rounded-xl border border-gray-200">
                 <div className="flex items-center justify-between border-b border-gray-100 bg-gray-50 px-4 py-2.5 text-xs text-gray-600">
-                  <span className="font-semibold text-gray-800">Preview</span>
+                  <span className="font-semibold text-gray-800">Import Preview</span>
                   <span>
                     {validPreviewRows.length} valid ·{" "}
                     {jsonPreview.length - validPreviewRows.length} errors
@@ -1880,7 +1906,7 @@ export default function AttendanceAdmin() {
               </button>
             </div>
 
-            <form onSubmit={handleSingleSubmit} className="overflow-y-auto p-5 space-y-4">
+            <form onSubmit={handleSingleSubmit} className="space-y-4 overflow-y-auto p-5">
               {error && (
                 <div className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
                   {error}
