@@ -1769,7 +1769,7 @@ export default function TaskDetail() {
       <style>{STYLES}</style>
 
       <div className="td-container">
-        <button className="td-back" onClick={() => navigate("/intern/tasks")}>
+        <button className="td-back" onClick={() => navigate("/dash/tasks")}>
           ← Back to My Tasks
         </button>
 
