@@ -34,7 +34,11 @@ import {
   FileText,
   Upload,
   Image as ImageIcon,
-  X
+  X,
+  Camera,
+  Wallet,
+  BadgeCheck,
+  Trash2
 } from "lucide-react";
 
 const TABS = [
@@ -57,7 +61,12 @@ const STATUS = {
   rejected: "bg-red-50 text-red-700",
   submitted: "bg-blue-50 text-blue-700",
   under_review: "bg-amber-50 text-amber-700",
-  in_progress: "bg-blue-50 text-blue-700"
+  in_progress: "bg-blue-50 text-blue-700",
+  paid: "bg-emerald-50 text-emerald-700",
+  free: "bg-blue-50 text-blue-700",
+  partial: "bg-amber-50 text-amber-700",
+  refunded: "bg-purple-50 text-purple-700",
+  unknown: "bg-slate-100 text-slate-600"
 };
 
 function getObject(response) {
@@ -109,6 +118,58 @@ function getBatchProgramId(batch) {
     batch?.program?._id ||
     batch?.program?.id ||
     ""
+  );
+}
+
+async function uploadImageToServer(file) {
+  const formData = new FormData();
+  formData.append("image", file);
+
+  const token =
+    localStorage.getItem("token") ||
+    localStorage.getItem("admin_token") ||
+    localStorage.getItem("access_token") ||
+    "";
+
+  const headers = {};
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const baseUrl = String(BASE_API || "").replace(/\/$/, "");
+  const response = await fetch(`${baseUrl}/files/upload-hdimage`, {
+    method: "POST",
+    headers,
+    body: formData
+  });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      result?.detail || result?.message || "Image upload failed."
+    );
+  }
+
+  const uploadedUrl =
+    result?.public_url ||
+    result?.url ||
+    result?.data?.public_url ||
+    result?.data?.url ||
+    "";
+
+  if (!uploadedUrl) {
+    throw new Error("Server did not return image URL.");
+  }
+
+  return uploadedUrl;
+}
+
+function isPaymentVerified(student) {
+  const raw = String(student?.payment_status || "").toLowerCase().trim();
+  return (
+    student?.payment_complete === true ||
+    ["paid", "completed", "success", "successful", "free"].includes(raw)
   );
 }
 
@@ -222,7 +283,12 @@ function normalizeStudent(data) {
       0
     ),
 
-    payment_status: data.payment_status || "unknown"
+    payment_status: String(data.payment_status || "pending").toLowerCase(),
+    payment_complete: Boolean(data.payment_complete),
+    payment_amount: data.payment_amount ?? "",
+    payment_reference: data.payment_reference || data.transaction_id || "",
+    payment_note: data.payment_note || "",
+    payment_verified_at: data.payment_verified_at || ""
   };
 }
 
@@ -351,6 +417,376 @@ function MetricCard({
   );
 }
 
+function PaymentVerifyModal({ student, onClose, onSave, saving }) {
+  const [statusValue, setStatusValue] = useState("paid");
+  const [amount, setAmount] = useState("");
+  const [reference, setReference] = useState("");
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!student) return;
+    setStatusValue(
+      student.payment_status && student.payment_status !== "unknown"
+        ? student.payment_status
+        : "paid"
+    );
+    setAmount(student.payment_amount !== undefined && student.payment_amount !== null ? String(student.payment_amount) : "");
+    setReference(student.payment_reference || "");
+    setNote(student.payment_note || "");
+    setError("");
+  }, [student]);
+
+  if (!student) return null;
+
+  const statusOptions = [
+    { value: "paid", label: "Paid (Verified)", desc: "Full fee received and verified" },
+    { value: "free", label: "Free / Exempted", desc: "Fee waived by admin" },
+    { value: "partial", label: "Partially Paid", desc: "Remaining balance pending" },
+    { value: "pending", label: "Pending", desc: "Payment not verified yet" },
+    { value: "refunded", label: "Refunded", desc: "Payment refunded to student" }
+  ];
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setError("");
+
+    const isComplete = ["paid", "free", "completed"].includes(statusValue);
+
+    try {
+      await onSave({
+        payment_status: statusValue,
+        payment_complete: isComplete,
+        payment_amount: amount !== "" ? Number(amount) : null,
+        payment_reference: reference.trim(),
+        payment_note: note.trim(),
+        payment_verified_at: isComplete ? new Date().toISOString() : ""
+      });
+    } catch (err) {
+      setError(err.message || "Unable to update payment status.");
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+      <div className="max-h-[90vh] w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b p-5">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+              <Wallet size={20} />
+            </div>
+            <div>
+              <h2 className="font-bold text-slate-900">
+                Payment Verification
+              </h2>
+              <p className="text-xs text-slate-500">
+                {student.full_name}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-2 hover:bg-slate-100"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit}>
+          <div className="max-h-[65vh] space-y-4 overflow-y-auto p-5">
+            {error && (
+              <div className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
+                {error}
+              </div>
+            )}
+
+            <div>
+              <label className="mb-2 block text-xs font-semibold text-slate-600">
+                Verification Status
+              </label>
+
+              <div className="grid gap-2 sm:grid-cols-2">
+                {statusOptions.map((option) => {
+                  const selected = statusValue === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => setStatusValue(option.value)}
+                      className={`rounded-xl border p-3 text-left transition ${
+                        selected
+                          ? "border-blue-500 bg-blue-50/70 ring-2 ring-blue-500/15"
+                          : "border-slate-200 bg-white hover:bg-slate-50"
+                      }`}
+                    >
+                      <p className="text-xs font-bold text-slate-800">
+                        {option.label}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        {option.desc}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-600">
+                  Amount (INR)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  placeholder="e.g. 999"
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-600">
+                  Transaction / UTR ID
+                </label>
+                <input
+                  type="text"
+                  value={reference}
+                  onChange={(e) => setReference(e.target.value)}
+                  placeholder="Optional reference number"
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-600">
+                Verification Remark
+              </label>
+              <textarea
+                rows={2}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Optional note (e.g. UPI verified on PhonePe)"
+                className="w-full resize-none rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+              />
+            </div>
+
+            {student.payment_verified_at && (
+              <p className="text-[11px] text-slate-400">
+                Last verified: {formatDate(student.payment_verified_at)}
+              </p>
+            )}
+          </div>
+
+          <div className="flex justify-end gap-2 border-t bg-slate-50 p-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl border bg-white px-4 py-2.5 text-sm font-medium text-slate-700"
+            >
+              Cancel
+            </button>
+
+            <button
+              type="submit"
+              disabled={saving}
+              className="flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+            >
+              {saving ? (
+                <Loader2 size={15} className="animate-spin" />
+              ) : (
+                <BadgeCheck size={16} />
+              )}
+              Save Payment Status
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function ProfilePhotoModal({ student, onClose, onSave, saving }) {
+  const [photoUrl, setPhotoUrl] = useState("");
+  const [photoFile, setPhotoFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!student) return;
+    setPhotoUrl(student.profile_photo || "");
+    setPhotoFile(null);
+    setPreviewUrl("");
+    setUploading(false);
+    setError("");
+  }, [student]);
+
+  useEffect(() => {
+    if (!photoFile) {
+      setPreviewUrl("");
+      return;
+    }
+    const objectUrl = URL.createObjectURL(photoFile);
+    setPreviewUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [photoFile]);
+
+  if (!student) return null;
+
+  const activePreview = previewUrl || photoUrl;
+
+  const handleUploadAndSave = async (event) => {
+    event.preventDefault();
+    setError("");
+
+    try {
+      let finalUrl = photoUrl.trim();
+
+      if (photoFile) {
+        setUploading(true);
+        finalUrl = await uploadImageToServer(photoFile);
+        setPhotoUrl(finalUrl);
+        setPhotoFile(null);
+        setUploading(false);
+      }
+
+      await onSave(finalUrl);
+    } catch (err) {
+      setUploading(false);
+      setError(err.message || "Unable to update profile photo.");
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b p-5">
+          <div>
+            <h2 className="font-bold text-slate-900">
+              Update Profile Photo
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              {student.full_name}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-2 hover:bg-slate-100"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <form onSubmit={handleUploadAndSave}>
+          <div className="space-y-4 p-5">
+            {error && (
+              <div className="rounded-xl bg-red-50 p-3 text-xs text-red-700">
+                {error}
+              </div>
+            )}
+
+            <div className="flex flex-col items-center gap-3">
+              <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-2xl border-2 border-slate-200 bg-blue-50 text-2xl font-bold text-blue-700">
+                {activePreview ? (
+                  <img
+                    src={activePreview}
+                    alt={student.full_name}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  String(student.full_name || "ST")
+                    .split(" ")
+                    .filter(Boolean)
+                    .slice(0, 2)
+                    .map((w) => w[0])
+                    .join("")
+                    .toUpperCase()
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                  <Camera size={14} className="text-blue-600" />
+                  <span>{photoFile ? photoFile.name : "Choose Photo"}</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0] || null;
+                      setPhotoFile(file);
+                      setError("");
+                    }}
+                    className="hidden"
+                  />
+                </label>
+
+                {(photoUrl || photoFile) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPhotoFile(null);
+                      setPhotoUrl("");
+                    }}
+                    className="inline-flex items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-100"
+                  >
+                    <Trash2 size={13} />
+                    Remove
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-600">
+                Or Paste Photo URL
+              </label>
+              <input
+                type="url"
+                value={photoUrl}
+                onChange={(e) => {
+                  setPhotoFile(null);
+                  setPhotoUrl(e.target.value);
+                }}
+                placeholder="https://..."
+                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 border-t bg-slate-50 p-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl border bg-white px-4 py-2.5 text-sm font-medium text-slate-700"
+            >
+              Cancel
+            </button>
+
+            <button
+              type="submit"
+              disabled={uploading || saving}
+              className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+            >
+              {(uploading || saving) && (
+                <Loader2 size={15} className="animate-spin" />
+              )}
+              {uploading ? "Uploading..." : saving ? "Saving..." : "Save Photo"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 function EditStudentModal({
   student,
   onClose,
@@ -363,6 +799,8 @@ function EditStudentModal({
   const [loadingOptions, setLoadingOptions] = useState(false);
   const [logoFile, setLogoFile] = useState(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [photoFile, setPhotoFile] = useState(null);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -376,14 +814,21 @@ function EditStudentModal({
       roll_number: student.roll_number || "",
       college: student.college || "",
       college_logo: student.college_logo || "",
+      profile_photo: student.profile_photo || "",
       department: student.department || "",
       program_id: student.program_id || "",
       batch_id: student.batch_id || "",
-      status: student.status || "active"
+      status: student.status || "active",
+      payment_status:
+        student.payment_status && student.payment_status !== "unknown"
+          ? student.payment_status
+          : "pending"
     });
 
     setLogoFile(null);
     setUploadingLogo(false);
+    setPhotoFile(null);
+    setUploadingPhoto(false);
     setError("");
   }, [student]);
 
@@ -419,8 +864,6 @@ function EditStudentModal({
         setPrograms(programList);
         setBatches(batchList);
       } catch (err) {
-        console.error("Program and Batch loading failed:", err);
-
         if (!cancelled) {
           setError(
             "Unable to load Programs and Batches. Please try again."
@@ -459,53 +902,33 @@ function EditStudentModal({
     setError("");
 
     try {
-      const formData = new FormData();
-      formData.append("image", logoFile);
-
-      const token =
-        localStorage.getItem("token") ||
-        localStorage.getItem("admin_token") ||
-        localStorage.getItem("access_token") ||
-        "";
-
-      const headers = {};
-      if (token) {
-        headers.Authorization = `Bearer ${token}`;
-      }
-
-      const baseUrl = String(BASE_API || "").replace(/\/$/, "");
-      const response = await fetch(`${baseUrl}/files/upload-hdimage`, {
-        method: "POST",
-        headers,
-        body: formData
-      });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          result?.detail || result?.message || "Logo upload failed."
-        );
-      }
-
-      const uploadedUrl =
-        result?.public_url ||
-        result?.url ||
-        result?.data?.public_url ||
-        result?.data?.url ||
-        "";
-
-      if (!uploadedUrl) {
-        throw new Error("Server did not return image URL.");
-      }
-
+      const uploadedUrl = await uploadImageToServer(logoFile);
       change("college_logo", uploadedUrl);
       setLogoFile(null);
     } catch (err) {
-      console.error("Logo upload failed:", err);
       setError(err.message || "Unable to upload logo.");
     } finally {
       setUploadingLogo(false);
+    }
+  };
+
+  const handleProfilePhotoUpload = async () => {
+    if (!photoFile) {
+      setError("Please select a profile photo first.");
+      return;
+    }
+
+    setUploadingPhoto(true);
+    setError("");
+
+    try {
+      const uploadedUrl = await uploadImageToServer(photoFile);
+      change("profile_photo", uploadedUrl);
+      setPhotoFile(null);
+    } catch (err) {
+      setError(err.message || "Unable to upload profile photo.");
+    } finally {
+      setUploadingPhoto(false);
     }
   };
 
@@ -561,13 +984,17 @@ function EditStudentModal({
       return;
     }
 
+    const payStatus = String(form.payment_status || "pending").toLowerCase();
+
     try {
       await onSave({
         ...form,
         program_id: form.program_id,
         batch_id: form.batch_id,
         internship_program: getItemName(selectedProgram),
-        batch_name: getItemName(selectedBatch)
+        batch_name: getItemName(selectedBatch),
+        payment_status: payStatus,
+        payment_complete: ["paid", "free", "completed"].includes(payStatus)
       });
     } catch (err) {
       setError(err.message || "Unable to update student.");
@@ -625,6 +1052,87 @@ function EditStudentModal({
                   />
                 </div>
               ))}
+
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-xs font-semibold text-slate-600">
+                  Student Profile Photo
+                </label>
+
+                <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <input
+                      type="url"
+                      value={form.profile_photo || ""}
+                      onChange={(event) =>
+                        change("profile_photo", event.target.value)
+                      }
+                      placeholder="Paste profile photo URL or upload below"
+                      className={`${fieldClass} bg-white`}
+                    />
+
+                    {form.profile_photo && (
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white">
+                        <img
+                          src={form.profile_photo}
+                          alt="Profile"
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
+                      <Camera size={15} className="text-blue-600" />
+                      <span>
+                        {photoFile ? photoFile.name : "Select Profile Photo"}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={(event) => {
+                          const file = event.target.files?.[0] || null;
+                          setPhotoFile(file);
+                          setError("");
+                        }}
+                        className="hidden"
+                      />
+                    </label>
+
+                    {photoFile && (
+                      <button
+                        type="button"
+                        onClick={handleProfilePhotoUpload}
+                        disabled={uploadingPhoto}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+                      >
+                        {uploadingPhoto ? (
+                          <>
+                            <Loader2 size={14} className="animate-spin" />
+                            Uploading...
+                          </>
+                        ) : (
+                          <>
+                            <Upload size={14} />
+                            Upload
+                          </>
+                        )}
+                      </button>
+                    )}
+
+                    {photoFile && !uploadingPhoto && (
+                      <button
+                        type="button"
+                        onClick={() => setPhotoFile(null)}
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-600"
+                        title="Remove selected file"
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
 
               <div className="sm:col-span-2">
                 <label className="mb-1.5 block text-xs font-semibold text-slate-600">
@@ -802,6 +1310,26 @@ function EditStudentModal({
                 </select>
               </div>
 
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-600">
+                  Payment Status
+                </label>
+
+                <select
+                  value={form.payment_status || "pending"}
+                  onChange={(event) =>
+                    change("payment_status", event.target.value)
+                  }
+                  className={fieldClass}
+                >
+                  <option value="paid">Paid (Verified)</option>
+                  <option value="free">Free / Exempted</option>
+                  <option value="partial">Partially Paid</option>
+                  <option value="pending">Pending</option>
+                  <option value="refunded">Refunded</option>
+                </select>
+              </div>
+
             </div>
           </div>
 
@@ -816,7 +1344,7 @@ function EditStudentModal({
 
             <button
               type="submit"
-              disabled={saving || loadingOptions || uploadingLogo}
+              disabled={saving || loadingOptions || uploadingLogo || uploadingPhoto}
               className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
             >
               {saving && (
@@ -1003,7 +1531,7 @@ function DataTable({
   );
 }
 
-function Overview({ student, sectionData }) {
+function Overview({ student, sectionData, onVerifyPayment }) {
   const attendance = sectionData.attendance || {};
   const tasks = getArray(sectionData.tasks, ["tasks", "items"]);
   const projects = getArray(sectionData.projects, ["projects", "items"]);
@@ -1017,6 +1545,8 @@ function Overview({ student, sectionData }) {
   const progress = required > 0
     ? Math.min(100, Math.round((completed / required) * 100))
     : 0;
+
+  const verified = isPaymentVerified(student);
 
   return (
     <div className="space-y-5">
@@ -1138,10 +1668,27 @@ function Overview({ student, sectionData }) {
             />
 
             <InfoItem
-              icon={CheckCircle2}
+              icon={Wallet}
               label="Payment"
-              value={<Status value={student.payment_status} />}
+              value={
+                <div className="flex flex-wrap items-center gap-2">
+                  <Status value={student.payment_status} />
+                  <button
+                    type="button"
+                    onClick={onVerifyPayment}
+                    className="text-xs font-semibold text-blue-600 hover:underline"
+                  >
+                    {verified ? "Update" : "Verify Now"}
+                  </button>
+                </div>
+              }
             />
+
+            {student.payment_reference && (
+              <p className="pl-11 text-[11px] text-slate-400">
+                Ref: {student.payment_reference}
+              </p>
+            )}
           </div>
         </div>
       </div>
@@ -1568,6 +2115,12 @@ export default function StudentDetails() {
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [passwordSaving, setPasswordSaving] = useState(false);
 
+  const [paymentOpen, setPaymentOpen] = useState(false);
+  const [paymentSaving, setPaymentSaving] = useState(false);
+
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const [photoSaving, setPhotoSaving] = useState(false);
+
   const [toast, setToast] = useState("");
 
   const loadStudent = async () => {
@@ -1583,8 +2136,6 @@ export default function StudentDetails() {
 
       setStudent(normalizeStudent(result));
     } catch (error) {
-      console.error("Student details load failed:", error);
-
       setLoadError(
         error.message || "Unable to load student details."
       );
@@ -1631,8 +2182,6 @@ export default function StudentDetails() {
         [tab]: response?.data ?? response
       }));
     } catch (error) {
-      console.error(`${tab} loading failed:`, error);
-
       setSectionError(
         error.message || `Unable to load ${tab}.`
       );
@@ -1658,12 +2207,17 @@ export default function StudentDetails() {
         college: form.college,
         college_logo: form.college_logo,
         university_logo: form.college_logo,
+        profile_photo: form.profile_photo,
+        profile_image: form.profile_photo,
+        avatar: form.profile_photo,
         department: form.department,
         program_id: form.program_id,
         batch_id: form.batch_id,
         internship_program: form.internship_program,
         batch_name: form.batch_name,
-        status: form.status
+        status: form.status,
+        payment_status: form.payment_status,
+        payment_complete: form.payment_complete
       };
 
       await apiPut(
@@ -1676,11 +2230,39 @@ export default function StudentDetails() {
       await loadStudent();
 
       showToast("Student profile updated.");
-    } catch (error) {
-      console.error("Student update failed:", error);
-      throw error;
     } finally {
       setEditSaving(false);
+    }
+  };
+
+  const handlePaymentSave = async (paymentPayload) => {
+    setPaymentSaving(true);
+
+    try {
+      await apiPut(`/admin/students/${studentId}`, paymentPayload);
+      setPaymentOpen(false);
+      await loadStudent();
+      showToast("Payment status updated successfully.");
+    } finally {
+      setPaymentSaving(false);
+    }
+  };
+
+  const handlePhotoSave = async (photoUrl) => {
+    setPhotoSaving(true);
+
+    try {
+      await apiPut(`/admin/students/${studentId}`, {
+        profile_photo: photoUrl,
+        profile_image: photoUrl,
+        avatar: photoUrl,
+        photo: photoUrl
+      });
+      setPhotoOpen(false);
+      await loadStudent();
+      showToast(photoUrl ? "Profile photo updated." : "Profile photo removed.");
+    } finally {
+      setPhotoSaving(false);
     }
   };
 
@@ -1698,9 +2280,6 @@ export default function StudentDetails() {
       setPasswordOpen(false);
 
       showToast("Student password reset successfully.");
-    } catch (error) {
-      console.error("Password reset failed:", error);
-      throw error;
     } finally {
       setPasswordSaving(false);
     }
@@ -1782,6 +2361,8 @@ export default function StudentDetails() {
     );
   }
 
+  const paidVerified = isPaymentVerified(student);
+
   return (
     <div className="space-y-5">
 
@@ -1810,8 +2391,19 @@ export default function StudentDetails() {
           <div className="-mt-10 flex flex-col gap-4 sm:-mt-12 sm:flex-row sm:items-end sm:justify-between">
 
             <div className="flex items-end gap-3 sm:gap-4">
-              <div className="rounded-2xl border-4 border-white shadow-sm">
-                <Avatar student={student} size="lg" />
+              <div className="relative shrink-0">
+                <div className="rounded-2xl border-4 border-white shadow-sm">
+                  <Avatar student={student} size="lg" />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setPhotoOpen(true)}
+                  title="Change Profile Photo"
+                  className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-blue-600 text-white shadow hover:bg-blue-700"
+                >
+                  <Camera size={13} />
+                </button>
               </div>
 
               <div className="min-w-0 pb-1">
@@ -1825,6 +2417,14 @@ export default function StudentDetails() {
 
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <Status value={student.status} />
+
+                  <Status
+                    value={
+                      paidVerified
+                        ? `Payment: ${student.payment_status}`
+                        : `Payment: ${student.payment_status || "Pending"}`
+                    }
+                  />
 
                   {student.enrollment_id && (
                     <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600">
@@ -1842,6 +2442,18 @@ export default function StudentDetails() {
             </div>
 
             <div className="flex flex-wrap gap-2 sm:pb-1">
+              <button
+                onClick={() => setPaymentOpen(true)}
+                className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${
+                  paidVerified
+                    ? "border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                    : "bg-emerald-600 text-white hover:bg-emerald-700"
+                }`}
+              >
+                <BadgeCheck size={15} />
+                {paidVerified ? "Payment Verified" : "Verify Payment"}
+              </button>
+
               <button
                 onClick={() => setPasswordOpen(true)}
                 className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
@@ -2007,6 +2619,7 @@ export default function StudentDetails() {
                 <Overview
                   student={student}
                   sectionData={sectionData}
+                  onVerifyPayment={() => setPaymentOpen(true)}
                 />
               )}
 
@@ -2049,6 +2662,20 @@ export default function StudentDetails() {
           )}
         </div>
       </div>
+
+      <PaymentVerifyModal
+        student={paymentOpen ? student : null}
+        onClose={() => setPaymentOpen(false)}
+        onSave={handlePaymentSave}
+        saving={paymentSaving}
+      />
+
+      <ProfilePhotoModal
+        student={photoOpen ? student : null}
+        onClose={() => setPhotoOpen(false)}
+        onSave={handlePhotoSave}
+        saving={photoSaving}
+      />
 
       <EditStudentModal
         student={editOpen ? student : null}

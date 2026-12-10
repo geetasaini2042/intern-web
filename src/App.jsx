@@ -24,6 +24,9 @@ import TaskDetail from "./pages/student/TaskDetail";
 import Logbook from "./Logbook";
 import Projects from "./Projects";
 import Certificates from "./Certificates";
+import PaymentProof from "./PaymentProof";
+import Payment from "./Payment";
+
 
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import Students from "./pages/admin/Students";
@@ -59,6 +62,9 @@ const pageTitles = {
   "/dash/logbook": "Daily Logbook",
   "/dash/learn": "Learn",
   "/dash/skills": "My Skills",
+  "/dash/payment": "Payment",
+  "/dash/payment-comp": "Payment Proof",
+  
   "/dash/projects": "Assigned Projects",
   "/dash/submission": "Project Submission",
   "/dash/announcements": "Announcements",
@@ -609,6 +615,9 @@ export default function App() {
             <Route path="task/:taskId" element={<TaskDetail />} />
             <Route path="logbook" element={<Logbook />} />
             <Route path="learn" element={<Learn />} />
+            <Route path="payment-comp)" element={<PaymentProof />} />
+            <Route path="payment" element={<Payment />} />
+            
             <Route path="learn/:id" element={<LearnDetails />} />
             <Route path="skills" element={<Skills />} />
             <Route path="projects" element={<Projects />} />

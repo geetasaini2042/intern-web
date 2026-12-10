@@ -18,7 +18,8 @@ import {
   X,
   Menu,
   ChevronDown,
-  Building2
+  Building2,
+  CreditCard 
 } from "lucide-react";
 import { apiGet } from "./lib/api";
 
@@ -55,7 +56,8 @@ const navigation = [
     title: "OTHER",
     items: [
       { label: "Announcements", path: "/dash/announcements", icon: Megaphone },
-      { label: "Certificates", path: "/dash/certificates", icon: Award }
+      { label: "Certificates", path: "/dash/certificates", icon: Award },
+      { label: "Payments", path: "/dash/payment", icon: CreditCard }
     ]
   }
 ];
