@@ -14,7 +14,10 @@ import {
   GraduationCap,
   AlertCircle,
   Loader2,
-  X
+  X,
+  BookOpen,
+  ClipboardCheck,
+  Timer
 } from "lucide-react";
 import { apiGet, apiDownload } from "./lib/api";
 
@@ -34,7 +37,8 @@ const isPaid = internship => {
     status === "paid" ||
     status === "completed" ||
     status === "success" ||
-    status === "successful"
+    status === "successful" ||
+    status === "free"
   );
 };
 
@@ -82,7 +86,7 @@ const formatDate = value => {
 };
 
 const getPaymentLabel = internship => {
-  if (isPaid(internship)) return "Fully Paid";
+  if (isPaid(internship)) return "Verified / Paid";
 
   const status = normalize(
     internship.payment_status || internship.payment?.status
@@ -139,8 +143,8 @@ const getInternshipName = internship =>
   "Internship Program";
 
 const getInternshipId = internship =>
-  internship.internship_id ||
   internship.id ||
+  internship.internship_id ||
   internship._id ||
   internship.program_id;
 
@@ -202,10 +206,12 @@ export default function Certificates() {
     setDownloading(id);
     setError("");
 
+    const certCode = internship.certificate_number || id;
+
     try {
       await apiDownload(
         `/intern/certificates/${encodeURIComponent(id)}/download`,
-        `Internship-Certificate-${id}.pdf`
+        `Certificate-${certCode}.pdf`
       );
     } catch (e) {
       setError(e.message || "Certificate download failed.");
@@ -217,22 +223,21 @@ export default function Certificates() {
   return (
     <div className="min-h-screen bg-slate-50 pb-10 text-slate-800">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-
-        <div className="flex flex-col gap-4 pt-7 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-4 pt-6 sm:flex-row sm:items-center sm:justify-between sm:pt-7">
           <div>
-            <div className="flex items-center gap-2 text-sm text-slate-500">
+            <div className="flex items-center gap-2 text-xs text-slate-500 sm:text-sm">
               <GraduationCap size={16} />
               Internship
               <span>/</span>
               Certificates
             </div>
 
-            <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+            <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
               My Certificates
             </h1>
 
-            <p className="mt-1 text-sm text-slate-500">
-              Verify your internship eligibility and download certificates.
+            <p className="mt-1 text-xs text-slate-500 sm:text-sm">
+              Track live program eligibility and download your verified certificates.
             </p>
           </div>
 
@@ -250,7 +255,7 @@ export default function Certificates() {
           <div className="mt-5 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             <AlertCircle size={17} className="mt-0.5 shrink-0" />
             <div className="flex-1">
-              <p className="font-semibold">Verification Error</p>
+              <p className="font-semibold">Certificate Notice</p>
               <p className="mt-1">{error}</p>
             </div>
             <button onClick={() => setError("")}>
@@ -261,14 +266,14 @@ export default function Certificates() {
 
         <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard
-            label="Total Internships"
+            label="Total Programs"
             value={internships.length}
             icon={GraduationCap}
             color="blue"
           />
 
           <StatCard
-            label="Payment Complete"
+            label="Payment Verified"
             value={paidCount}
             icon={Wallet}
             color="green"
@@ -282,7 +287,7 @@ export default function Certificates() {
           />
 
           <StatCard
-            label="Certificates Available"
+            label="Ready to Download"
             value={eligibleCount}
             icon={Award}
             color="amber"
@@ -296,12 +301,13 @@ export default function Certificates() {
 
               <div>
                 <h3 className="text-sm font-semibold text-blue-900">
-                  Certificate Eligibility
+                  Certificate Unlock Criteria
                 </h3>
 
-                <p className="mt-1 text-sm leading-5 text-blue-800">
-                  Certificates are available only after payment verification
-                  and successful completion of the assigned internship.
+                <p className="mt-1 text-xs leading-5 text-blue-800 sm:text-sm">
+                  Your primary program certificate unlocks automatically once all
+                  learning modules, required attendance hours, assigned tasks, and
+                  fee verification are completed.
                 </p>
               </div>
             </div>
@@ -323,12 +329,12 @@ export default function Certificates() {
             </div>
 
             <span className="text-xs text-slate-500">
-              {filtered.length} internship{filtered.length !== 1 ? "s" : ""}
+              {filtered.length} certificate{filtered.length !== 1 ? "s" : ""}
             </span>
           </div>
 
           <h2 className="mt-5 font-semibold text-slate-900">
-            Your Internship Programs
+            Your Certificates
           </h2>
 
           {loading ? (
@@ -342,13 +348,13 @@ export default function Certificates() {
               </div>
 
               <h3 className="mt-4 font-semibold text-slate-800">
-                No internship records found
+                No certificate records found
               </h3>
 
               <p className="mt-1 text-sm text-slate-500">
                 {internships.length
-                  ? "No internships match your search."
-                  : "Your internship registrations will appear here."}
+                  ? "No programs match your search."
+                  : "Your internship certificates will appear here."}
               </p>
             </div>
           ) : (
@@ -392,15 +398,15 @@ function StatCard({ label, value, icon: Icon, color }) {
   };
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4">
       <div className="flex items-center justify-between gap-2">
         <div>
           <p className="text-xs text-slate-500">{label}</p>
-          <p className="mt-2 text-xl font-bold text-slate-900">{value}</p>
+          <p className="mt-1.5 text-xl font-bold text-slate-900 sm:mt-2">{value}</p>
         </div>
 
-        <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${colors[color]}`}>
-          <Icon size={19} />
+        <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:h-10 sm:w-10 ${colors[color]}`}>
+          <Icon size={18} />
         </div>
       </div>
     </div>
@@ -412,16 +418,20 @@ function CertificateCard({ internship, downloading, onDownload, onDetails }) {
   const completed = isCompleted(internship);
   const eligible = isEligible(internship);
   const hours = getHours(internship);
+  const checklist = internship.checklist || null;
+  const missingReasons = Array.isArray(internship.missing_reasons)
+    ? internship.missing_reasons
+    : [];
 
   const progress = hours.required > 0
-    ? Math.min(100, Math.round(hours.completed / hours.required * 100))
+    ? Math.min(100, Math.round((hours.completed / hours.required) * 100))
     : null;
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-slate-300 sm:p-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-          <Award size={23} />
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 sm:h-12 sm:w-12">
+          <Award size={22} />
         </div>
 
         <div className="min-w-0 flex-1">
@@ -430,56 +440,91 @@ function CertificateCard({ internship, downloading, onDownload, onDetails }) {
               {getInternshipName(internship)}
             </h3>
 
+            {internship.is_primary_program === true ? (
+              <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
+                Primary Program
+              </span>
+            ) : internship.is_primary_program === false ? (
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+                Additional Certificate
+              </span>
+            ) : null}
+
             {eligible ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-green-200 bg-green-50 px-2.5 py-1 text-xs font-medium text-green-700">
+              <span className="inline-flex items-center gap-1 rounded-full border border-green-200 bg-green-50 px-2.5 py-0.5 text-xs font-medium text-green-700">
                 <CircleCheck size={13} />
                 Eligible
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700">
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">
                 <Clock size={13} />
-                Pending
+                Locked
               </span>
             )}
           </div>
 
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-xs text-slate-500 sm:text-sm">
             {internship.domain || internship.internship_type || internship.program_type || "Internship Program"}
           </p>
 
-          {internship.start_date && (
-            <p className="mt-2 text-xs text-slate-500">
-              {formatDate(internship.start_date)}
+          {(internship.start_date || internship.end_date) && (
+            <p className="mt-1.5 text-xs text-slate-500">
+              {internship.start_date ? formatDate(internship.start_date) : "Start N/A"}
               {internship.end_date ? ` — ${formatDate(internship.end_date)}` : ""}
             </p>
           )}
 
-          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <CheckItem
-              label="Payment"
-              value={getPaymentLabel(internship)}
-              passed={paid}
-            />
+          {checklist ? (
+            <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
+              <CheckItem
+                label="Modules"
+                value={checklist.learning_modules ? "Completed" : "Pending"}
+                passed={Boolean(checklist.learning_modules)}
+              />
+              <CheckItem
+                label="Hours"
+                value={checklist.time_eligibility ? "Completed" : "Pending"}
+                passed={Boolean(checklist.time_eligibility)}
+              />
+              <CheckItem
+                label="Tasks"
+                value={checklist.assigned_tasks ? "Completed" : "Pending"}
+                passed={Boolean(checklist.assigned_tasks)}
+              />
+              <CheckItem
+                label="Payment"
+                value={checklist.payment ? "Verified" : "Pending"}
+                passed={Boolean(checklist.payment)}
+              />
+            </div>
+          ) : (
+            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <CheckItem
+                label="Payment"
+                value={getPaymentLabel(internship)}
+                passed={paid}
+              />
 
-            <CheckItem
-              label="Completion"
-              value={getCompletionLabel(internship)}
-              passed={completed}
-            />
+              <CheckItem
+                label="Completion"
+                value={getCompletionLabel(internship)}
+                passed={completed}
+              />
 
-            <CheckItem
-              label="Certificate"
-              value={eligible ? "Available" : "Not Available"}
-              passed={eligible}
-            />
-          </div>
+              <CheckItem
+                label="Certificate"
+                value={eligible ? "Available" : "Locked"}
+                passed={eligible}
+              />
+            </div>
+          )}
 
           {hours.required > 0 && (
             <div className="mt-4 rounded-xl bg-slate-50 p-3">
               <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-500">Internship Hours</span>
+                <span className="text-slate-500">Logged Attendance Hours</span>
                 <span className="font-semibold text-slate-700">
-                  {hours.completed} / {hours.required} hours
+                  {hours.completed} / {hours.required} hours ({progress}%)
                 </span>
               </div>
 
@@ -493,15 +538,28 @@ function CertificateCard({ internship, downloading, onDownload, onDetails }) {
           )}
 
           {!eligible && (
-            <p className="mt-3 text-xs leading-5 text-slate-500">
-              {(!paid && !completed)
-                ? "Complete your payment and internship requirements to unlock your certificate."
-                : !paid
-                  ? "Complete your payment to unlock your certificate."
-                  : !completed
-                    ? "Complete your internship requirements to unlock your certificate."
-                    : "Certificate eligibility is awaiting backend verification."}
-            </p>
+            <div className="mt-3 rounded-xl border border-amber-100 bg-amber-50/70 p-3">
+              {missingReasons.length > 0 ? (
+                <ul className="space-y-1 text-xs text-amber-900">
+                  {missingReasons.map((reason, idx) => (
+                    <li key={idx} className="flex items-start gap-1.5">
+                      <span className="mt-0.5 text-amber-600">•</span>
+                      <span>{reason}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs leading-5 text-amber-900">
+                  {(!paid && !completed)
+                    ? "Complete your payment and internship requirements to unlock your certificate."
+                    : !paid
+                      ? "Complete your payment to unlock your certificate."
+                      : !completed
+                        ? "Complete your internship requirements to unlock your certificate."
+                        : "Certificate eligibility is awaiting verification."}
+                </p>
+              )}
+            </div>
           )}
         </div>
       </div>
@@ -542,15 +600,15 @@ function CertificateCard({ internship, downloading, onDownload, onDetails }) {
 
 function CheckItem({ label, value, passed }) {
   return (
-    <div className={`rounded-xl border p-3 ${
+    <div className={`rounded-xl border p-2.5 sm:p-3 ${
       passed
         ? "border-green-100 bg-green-50"
         : "border-amber-100 bg-amber-50"
     }`}>
       <div className="flex items-center gap-1.5">
         {passed
-          ? <CircleCheck size={14} className="text-green-600" />
-          : <CircleX size={14} className="text-amber-600" />}
+          ? <CircleCheck size={14} className="shrink-0 text-green-600" />
+          : <CircleX size={14} className="shrink-0 text-amber-600" />}
 
         <span className="text-[11px] text-slate-500">{label}</span>
       </div>
@@ -569,6 +627,7 @@ function EligibilityModal({ internship, onClose, onDownload, downloading }) {
   const completed = isCompleted(internship);
   const eligible = isEligible(internship);
   const hours = getHours(internship);
+  const checklist = internship.checklist || null;
 
   return (
     <div
@@ -576,20 +635,20 @@ function EligibilityModal({ internship, onClose, onDownload, downloading }) {
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+        className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-start justify-between border-b border-slate-200 px-5 py-4">
           <div>
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-              <FileBadge size={22} />
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+              <FileBadge size={20} />
             </div>
 
-            <h2 className="mt-3 text-lg font-bold text-slate-900">
-              Certificate Verification
+            <h2 className="mt-2.5 text-lg font-bold text-slate-900">
+              Certificate Eligibility Details
             </h2>
 
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
               {getInternshipName(internship)}
             </p>
           </div>
@@ -602,48 +661,89 @@ function EligibilityModal({ internship, onClose, onDownload, downloading }) {
           </button>
         </div>
 
-        <div className="space-y-3 p-5">
-          <VerificationRow
-            title="Payment Verification"
-            description={getPaymentLabel(internship)}
-            passed={paid}
-          />
+        <div className="space-y-3 overflow-y-auto p-5">
+          {checklist ? (
+            <>
+              <VerificationRow
+                title="1. Learning Modules"
+                description={checklist.learning_modules ? "All assigned learning modules completed" : "Some learning modules are still pending"}
+                passed={Boolean(checklist.learning_modules)}
+                icon={BookOpen}
+              />
 
-          <VerificationRow
-            title="Internship Completion"
-            description={getCompletionLabel(internship)}
-            passed={completed}
-          />
+              <VerificationRow
+                title="2. Time & Attendance Eligibility"
+                description={
+                  hours.required > 0
+                    ? `${hours.completed} of ${hours.required} required hours completed`
+                    : checklist.time_eligibility
+                      ? "Duration requirement fulfilled"
+                      : "Duration requirement pending"
+                }
+                passed={Boolean(checklist.time_eligibility)}
+                icon={Timer}
+              />
 
-          {hours.required > 0 && (
-            <div className="rounded-xl border border-slate-200 p-4">
-              <p className="text-sm font-medium text-slate-700">Hours Completed</p>
-              <p className="mt-1 text-lg font-bold text-slate-900">
-                {hours.completed} / {hours.required} hours
-              </p>
-            </div>
+              <VerificationRow
+                title="3. Assigned Tasks"
+                description={checklist.assigned_tasks ? "All assigned batch tasks completed" : "Complete all assigned tasks"}
+                passed={Boolean(checklist.assigned_tasks)}
+                icon={ClipboardCheck}
+              />
+
+              <VerificationRow
+                title="4. Fee Payment Verification"
+                description={getPaymentLabel(internship)}
+                passed={Boolean(checklist.payment)}
+                icon={Wallet}
+              />
+            </>
+          ) : (
+            <>
+              <VerificationRow
+                title="Payment Verification"
+                description={getPaymentLabel(internship)}
+                passed={paid}
+              />
+
+              <VerificationRow
+                title="Internship Completion"
+                description={getCompletionLabel(internship)}
+                passed={completed}
+              />
+
+              {hours.required > 0 && (
+                <div className="rounded-xl border border-slate-200 p-4">
+                  <p className="text-sm font-medium text-slate-700">Hours Completed</p>
+                  <p className="mt-1 text-lg font-bold text-slate-900">
+                    {hours.completed} / {hours.required} hours
+                  </p>
+                </div>
+              )}
+
+              <VerificationRow
+                title="Certificate Eligibility"
+                description={eligible ? "Verified and eligible" : "Requirements not fulfilled"}
+                passed={eligible}
+              />
+            </>
           )}
-
-          <VerificationRow
-            title="Certificate Eligibility"
-            description={eligible ? "Verified and eligible" : "Requirements not fulfilled"}
-            passed={eligible}
-          />
 
           {internship.certificate_number && (
             <div className="rounded-xl bg-slate-50 p-3">
-              <p className="text-xs text-slate-500">Certificate Number</p>
-              <p className="mt-1 text-sm font-semibold text-slate-800">
+              <p className="text-xs text-slate-500">Certificate Reference Number</p>
+              <p className="mt-1 font-mono text-sm font-semibold text-slate-800">
                 {internship.certificate_number}
               </p>
             </div>
           )}
 
-          {internship.completion_date && (
+          {(internship.start_date || internship.end_date) && (
             <div className="rounded-xl bg-slate-50 p-3">
-              <p className="text-xs text-slate-500">Completion Date</p>
+              <p className="text-xs text-slate-500">Attendance Duration</p>
               <p className="mt-1 text-sm font-medium text-slate-800">
-                {formatDate(internship.completion_date)}
+                {internship.start_date ? formatDate(internship.start_date) : "N/A"} —{" "}
+                {internship.end_date ? formatDate(internship.end_date) : "N/A"}
               </p>
             </div>
           )}
@@ -654,7 +754,7 @@ function EligibilityModal({ internship, onClose, onDownload, downloading }) {
             className={`mt-2 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold ${
               eligible
                 ? "bg-blue-600 text-white hover:bg-blue-700"
-                : "bg-slate-100 text-slate-400"
+                : "cursor-not-allowed bg-slate-100 text-slate-400"
             }`}
           >
             {downloading ? (
@@ -673,18 +773,18 @@ function EligibilityModal({ internship, onClose, onDownload, downloading }) {
 
 function VerificationRow({ title, description, passed }) {
   return (
-    <div className={`flex items-start gap-3 rounded-xl border p-4 ${
+    <div className={`flex items-start gap-3 rounded-xl border p-3.5 ${
       passed
         ? "border-green-200 bg-green-50"
         : "border-amber-200 bg-amber-50"
     }`}>
       {passed
-        ? <CircleCheck size={19} className="mt-0.5 shrink-0 text-green-600" />
-        : <Clock size={19} className="mt-0.5 shrink-0 text-amber-600" />}
+        ? <CircleCheck size={18} className="mt-0.5 shrink-0 text-green-600" />
+        : <Clock size={18} className="mt-0.5 shrink-0 text-amber-600" />}
 
       <div>
         <p className="text-sm font-semibold text-slate-800">{title}</p>
-        <p className={`mt-1 text-xs ${
+        <p className={`mt-0.5 text-xs ${
           passed ? "text-green-700" : "text-amber-700"
         }`}>
           {description}
