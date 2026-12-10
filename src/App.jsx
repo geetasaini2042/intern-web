@@ -615,7 +615,7 @@ export default function App() {
             <Route path="task/:taskId" element={<TaskDetail />} />
             <Route path="logbook" element={<Logbook />} />
             <Route path="learn" element={<Learn />} />
-            <Route path="payment-comp)" element={<PaymentProof />} />
+            <Route path="payment-comp" element={<PaymentProof />} />
             <Route path="payment" element={<Payment />} />
             
             <Route path="learn/:id" element={<LearnDetails />} />
