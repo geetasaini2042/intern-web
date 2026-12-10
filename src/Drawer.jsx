@@ -34,8 +34,7 @@ const navigation = [
     title: "MY INTERNSHIP",
     items: [
       { label: "Attendance", path: "/dash/attendance", icon: CalendarCheck },
-      { label: "Tasks", path: "/dash/tasks", icon: ClipboardList },
-      { label: "Daily Logbook", path: "/dash/logbook", icon: BookOpen }
+      { label: "Tasks", path: "/dash/tasks", icon: ClipboardList }
     ]
   },
   {

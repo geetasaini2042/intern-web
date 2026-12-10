@@ -31,7 +31,8 @@ import {
   LogOut,
   ShieldCheck,
   UserRound,
-  UserRoundCheck
+  UserRoundCheck,
+  CreditCard
 } from "lucide-react";
 
 import AdminDashboard from "./pages/admin/AdminDashboard";
@@ -51,6 +52,7 @@ import AdminSettings from "./pages/admin/AdminSettings";
 import ImportLegacyStudents from "./pages/admin/ImportLegacyStudents";
 import UpdateImportedStudents from "./pages/admin/UpdateImportedStudents";
 import Mentors from "./pages/admin/Mentors";
+import AdminPayments from "./pages/admin/AdminPayments";
 
 const navigation = [
   {
@@ -141,7 +143,12 @@ const navigation = [
         label: "Certificates",
         path: "certificates",
         icon: Award
-      }
+      }, 
+      {
+        label: "Payments",
+        path: "payments",
+        icon: CreditCard
+      }, 
     ]
   },
   {
@@ -179,6 +186,7 @@ const pageTitles = {
   attendance: "Attendance Management",
   logbook: "Logbook Management",
   certificates: "Certificates",
+  payments : "Payments Management",
   announcements: "Announcements",
   settings: "Admin Settings"
 };
@@ -452,6 +460,7 @@ export default function AdminPanel() {
         <Route path="logbook" element={<LogbookAdmin />} />
 
         <Route path="certificates" element={<CertificatesAdmin />} />
+        <Route path="payments" element={<AdminPayments />} />
         <Route path="announcements" element={<AnnouncementsAdmin />} />
         <Route path="settings" element={<AdminSettings />} />
 
