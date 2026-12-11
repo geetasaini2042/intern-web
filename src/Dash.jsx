@@ -240,9 +240,7 @@ function Dashboard() {
       );
 
       const progress = Number(
-        overview.progress ??
-          dashboard.progress ??
-          (totalDays ? (completedDays / totalDays) * 100 : 0)
+        overview.progress ?? dashboard.progress ?? 0
       );
 
       const attendance = Number(
@@ -338,14 +336,14 @@ function Dashboard() {
   const taskDeadline = (task) =>
     task.deadline || task.due_date || task.date || "";
 
+  const isHoursMode = stats.progressMode === "hours" || stats.targetHours > 0;
+  const isDaysMode = !isHoursMode && (stats.progressMode === "days" || stats.totalDays > 0);
+
   const progressSubtitle = (() => {
-    if (stats.targetHours > 0 && stats.totalDays > 0) {
-      return `${stats.completedHours}/${stats.targetHours}h · ${stats.completedDays}/${stats.totalDays}d`;
-    }
-    if (stats.targetHours > 0) {
+    if (isHoursMode) {
       return `${stats.completedHours} of ${stats.targetHours} hrs`;
     }
-    if (stats.totalDays > 0) {
+    if (isDaysMode) {
       return `${stats.completedDays} of ${stats.totalDays} days`;
     }
     return "Progress overview";
@@ -470,7 +468,13 @@ function Dashboard() {
                 <div>
                   <SectionHeading
                     title="Internship Progress"
-                    subtitle="Live hours & duration tracking"
+                    subtitle={
+                      isHoursMode
+                        ? "Live hours tracking"
+                        : isDaysMode
+                        ? "Live duration tracking"
+                        : "Progress overview"
+                    }
                   />
 
                   <div className="mt-4 sm:mt-6 flex justify-center">
@@ -516,7 +520,7 @@ function Dashboard() {
                   </div>
 
                   <div className="mt-5 space-y-3">
-                    {stats.targetHours > 0 && (
+                    {isHoursMode && (
                       <div className="rounded-xl bg-slate-50 p-3">
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-medium text-slate-600">
@@ -535,7 +539,7 @@ function Dashboard() {
                       </div>
                     )}
 
-                    {stats.totalDays > 0 && (
+                    {isDaysMode && (
                       <div className="rounded-xl bg-slate-50 p-3">
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-medium text-slate-600">
@@ -554,10 +558,10 @@ function Dashboard() {
                       </div>
                     )}
 
-                    {stats.targetHours === 0 && stats.totalDays === 0 && (
+                    {!isHoursMode && !isDaysMode && (
                       <div className="text-center">
                         <p className="text-xs sm:text-sm font-semibold text-slate-800">
-                          {stats.presentDays} Days Logged · {stats.completedHours} hrs
+                          {stats.completedHours} hrs logged
                         </p>
                       </div>
                     )}
