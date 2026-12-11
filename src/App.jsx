@@ -26,6 +26,7 @@ import Projects from "./Projects";
 import Certificates from "./Certificates";
 import PaymentProof from "./PaymentProof";
 import Payment from "./Payment";
+import DocumentsHub from "./DocumentsHub";
 
 
 import AdminDashboard from "./pages/admin/AdminDashboard";
@@ -64,6 +65,7 @@ const pageTitles = {
   "/dash/skills": "My Skills",
   "/dash/payment": "Payment",
   "/dash/payment-comp": "Payment Proof",
+  "/dash/documents": "Documents",
   
   "/dash/projects": "Assigned Projects",
   "/dash/submission": "Project Submission",
@@ -617,6 +619,7 @@ export default function App() {
             <Route path="learn" element={<Learn />} />
             <Route path="payment-comp" element={<PaymentProof />} />
             <Route path="payment" element={<Payment />} />
+            <Route path="documents" element={<DocumentsHub />} />
             
             <Route path="learn/:id" element={<LearnDetails />} />
             <Route path="skills" element={<Skills />} />

@@ -262,7 +262,6 @@ export default function Tasks() {
     setRefreshing(true);
     loadTasks(false);
   };
-
   const downloadReport = async () => {
     try {
       setDownloading(true);
@@ -283,14 +282,29 @@ export default function Tasks() {
       }
 
       const blob = await response.blob();
+      const fileName = "Internship_Task_Report.pdf";
+
+      if (window.AndroidBlob && typeof window.AndroidBlob.getBase64FromBlobData === "function") {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          window.AndroidBlob.getBase64FromBlobData(
+            reader.result,
+            fileName,
+            blob.type || "application/pdf"
+          );
+        };
+        reader.readAsDataURL(blob);
+        return;
+      }
+
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = "Internship_Task_Report.pdf";
+      link.download = fileName;
       document.body.appendChild(link);
       link.click();
       link.remove();
-      window.URL.revokeObjectURL(url);
+      setTimeout(() => window.URL.revokeObjectURL(url), 1000);
     } catch (e) {
       console.error("Report download error:", e);
       setError(e?.message || "Failed to download report.");
@@ -298,7 +312,6 @@ export default function Tasks() {
       setDownloading(false);
     }
   };
-
   const stats = useMemo(() => {
     return {
       total: tasks.length,
