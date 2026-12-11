@@ -19,7 +19,8 @@ import {
   Menu,
   ChevronDown,
   Building2,
-  CreditCard 
+  CreditCard ,
+  FileText
 } from "lucide-react";
 import { apiGet } from "./lib/api";
 

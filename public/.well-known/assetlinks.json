@@ -1,0 +1,11 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.singodiya.internsetu",
+      "sha256_cert_fingerprints":
+        ["34:0A:F6:04:03:F0:55:DB:BB:EA:C7:8C:41:FE:22:36:15:D8:40:8A:8F:A9:0D:7D:90:7D:A7:0F:AB:41:AD:A2"]
+    }
+  }
+]
