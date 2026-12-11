@@ -52,6 +52,12 @@ const navigation = [
     ]
   },
   {
+    title: "Documents",
+    items: [
+      { label: "Documents", path: "/dash/documents", icon: FileText }
+    ]
+  },
+  {
     title: "OTHER",
     items: [
       { label: "Announcements", path: "/dash/announcements", icon: Megaphone },
