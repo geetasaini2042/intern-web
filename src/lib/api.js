@@ -5,6 +5,9 @@ export const BASE_API = API_BASE;
 const getAdminToken = () =>
   localStorage.getItem("admin_token") || "";
 
+const getMentorToken = () =>
+  localStorage.getItem("mentor_token") || "";
+
 const getStudentToken = () =>
   localStorage.getItem("intern_token") ||
   localStorage.getItem("access_token") ||
@@ -16,6 +19,14 @@ const getAuthHeaders = () => {
   if (adminToken) {
     return {
       "X-Admin-Key": adminToken
+    };
+  }
+
+  const mentorToken = getMentorToken();
+
+  if (mentorToken) {
+    return {
+      Authorization: `Bearer ${mentorToken}`
     };
   }
 
