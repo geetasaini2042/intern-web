@@ -10,6 +10,7 @@ import {
   useNavigate
 } from "react-router-dom";
 
+import AuthGuard from "./components/AuthGuard";
 import Login from "./Login";
 import Dash from "./Dash";
 import Drawer from "./Drawer";
@@ -27,23 +28,6 @@ import Certificates from "./Certificates";
 import PaymentProof from "./PaymentProof";
 import Payment from "./Payment";
 import DocumentsHub from "./DocumentsHub";
-
-
-import AdminDashboard from "./pages/admin/AdminDashboard";
-import Students from "./pages/admin/Students";
-import StudentDetails from "./pages/admin/StudentDetails";
-import Programs from "./pages/admin/Programs";
-import Batches from "./pages/admin/Batches";
-import Mentors from "./pages/admin/Mentors";
-import TasksAdmin from "./pages/admin/TasksAdmin";
-import LearnAdmin from "./pages/admin/LearnAdmin";
-import ProjectsAdmin from "./pages/admin/ProjectsAdmin";
-import Approvals from "./pages/admin/Approvals";
-import AttendanceAdmin from "./pages/admin/AttendanceAdmin";
-import LogbookAdmin from "./pages/admin/LogbookAdmin";
-import CertificatesAdmin from "./pages/admin/CertificatesAdmin";
-import AnnouncementsAdmin from "./pages/admin/AnnouncementsAdmin";
-import AdminSettings from "./pages/admin/AdminSettings";
 
 import MentorOverview from "./pages/mentor/MentorOverview";
 import MentorBatches from "./pages/mentor/MentorBatches";
@@ -65,8 +49,6 @@ const pageTitles = {
   "/dash/skills": "My Skills",
   "/dash/payment": "Payment",
   "/dash/payment-comp": "Payment Proof",
-  "/dash/documents": "Documents",
-  
   "/dash/projects": "Assigned Projects",
   "/dash/submission": "Project Submission",
   "/dash/announcements": "Announcements",
@@ -569,73 +551,56 @@ function PlaceholderPage() {
 export default function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/login" element={<GuestOnly />} />
+      <AuthGuard>
+        <Routes>
+          <Route path="/login" element={<GuestOnly />} />
 
-        <Route element={<RequireAdmin />}>
-          <Route path="/admin" element={<AdminPanel />}>
-            <Route index element={<AdminDashboard />} />
-            <Route path="dashboard" element={<AdminDashboard />} />
-            <Route path="students" element={<Students />} />
-            <Route path="students/:studentId" element={<StudentDetails />} />
-            <Route path="programs" element={<Programs />} />
-            <Route path="batches" element={<Batches />} />
-            <Route path="mentors" element={<Mentors />} />
-            <Route path="tasks" element={<TasksAdmin />} />
-            <Route path="learn" element={<LearnAdmin />} />
-            <Route path="projects" element={<ProjectsAdmin />} />
-            <Route path="approvals" element={<Approvals />} />
-            <Route path="attendance" element={<AttendanceAdmin />} />
-            <Route path="logbook" element={<LogbookAdmin />} />
-            <Route path="certificates" element={<CertificatesAdmin />} />
-            <Route path="announcements" element={<AnnouncementsAdmin />} />
-            <Route path="settings" element={<AdminSettings />} />
-            <Route path="*" element={<Navigate to="/admin" replace />} />
+          <Route element={<RequireAdmin />}>
+            <Route path="/admin/*" element={<AdminPanel />} />
           </Route>
-        </Route>
 
-        <Route element={<RequireMentor />}>
-          <Route path="/mentor" element={<MentorLayout />}>
-            <Route index element={<MentorOverview />} />
-            <Route path="dashboard" element={<MentorOverview />} />
-            <Route path="batches" element={<MentorBatches />} />
-            <Route path="students" element={<MentorStudents />} />
-            <Route path="tasks" element={<MentorTasks />} />
-            <Route path="logbook" element={<MentorLogbooks />} />
-            <Route path="attendance" element={<MentorAttendance />} />
-            <Route path="projects" element={<MentorProjects />} />
-            <Route path="profile" element={<MentorProfile />} />
-            <Route path="*" element={<Navigate to="/mentor" replace />} />
+          <Route element={<RequireMentor />}>
+            <Route path="/mentor" element={<MentorLayout />}>
+              <Route index element={<MentorOverview />} />
+              <Route path="dashboard" element={<MentorOverview />} />
+              <Route path="batches" element={<MentorBatches />} />
+              <Route path="students" element={<MentorStudents />} />
+              <Route path="tasks" element={<MentorTasks />} />
+              <Route path="logbook" element={<MentorLogbooks />} />
+              <Route path="attendance" element={<MentorAttendance />} />
+              <Route path="projects" element={<MentorProjects />} />
+              <Route path="profile" element={<MentorProfile />} />
+              <Route path="*" element={<Navigate to="/mentor" replace />} />
+            </Route>
           </Route>
-        </Route>
 
-        <Route element={<RequireStudent />}>
-          <Route path="/dash" element={<DashboardLayout />}>
-            <Route index element={<Dash />} />
-            <Route path="attendance" element={<Attendance />} />
-            <Route path="tasks" element={<Tasks />} />
-            <Route path="task/:taskId" element={<TaskDetail />} />
-            <Route path="logbook" element={<Logbook />} />
-            <Route path="learn" element={<Learn />} />
-            <Route path="payment-comp" element={<PaymentProof />} />
-            <Route path="payment" element={<Payment />} />
-            <Route path="documents" element={<DocumentsHub />} />
-            
-            <Route path="learn/:id" element={<LearnDetails />} />
-            <Route path="skills" element={<Skills />} />
-            <Route path="projects" element={<Projects />} />
-            <Route path="submission" element={<PlaceholderPage />} />
-            <Route path="announcements" element={<PlaceholderPage />} />
-            <Route path="certificates" element={<Certificates />} />
-            <Route path="profile" element={<Profile />} />
-            <Route path="settings" element={<PlaceholderPage />} />
-            <Route path="*" element={<Navigate to="/dash" replace />} />
+          <Route element={<RequireStudent />}>
+            <Route path="/dash" element={<DashboardLayout />}>
+              <Route index element={<Dash />} />
+              <Route path="attendance" element={<Attendance />} />
+              <Route path="tasks" element={<Tasks />} />
+              <Route path="task/:taskId" element={<TaskDetail />} />
+              <Route path="logbook" element={<Logbook />} />
+              <Route path="learn" element={<Learn />} />
+              <Route path="payment-comp" element={<PaymentProof />} />
+              <Route path="payment" element={<Payment />} />
+              <Route path="documents" element={<DocumentsHub />} />
+              <Route path="learn/:id" element={<LearnDetails />} />
+              <Route path="skills" element={<Skills />} />
+              <Route path="projects" element={<Projects />} />
+              <Route path="submission" element={<PlaceholderPage />} />
+              <Route path="announcements" element={<PlaceholderPage />} />
+              <Route path="certificates" element={<Certificates />} />
+              <Route path="profile" element={<Profile />} />
+              <Route path="settings" element={<PlaceholderPage />} />
+              <Route path="*" element={<Navigate to="/dash" replace />} />
+            </Route>
           </Route>
-        </Route>
 
-        <Route path="/" element={<Navigate to={getHomeRoute()} replace />} />
-        <Route path="*" element={<Navigate to={getHomeRoute()} replace />} />
-      </Routes>
+          <Route path="/" element={<Navigate to={getHomeRoute()} replace />} />
+          <Route path="*" element={<Navigate to={getHomeRoute()} replace />} />
+        </Routes>
+      </AuthGuard>
     </BrowserRouter>
   );
 }
