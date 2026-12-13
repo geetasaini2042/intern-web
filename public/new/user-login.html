@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#092b45">
+<meta name="description" content="Secure student account login for Singodiya Technologies.">
+<title>Student Login | Singodiya Technologies</title>
+
+<style>
+:root {
+  --navy: #092b45;
+  --navy2: #164b68;
+  --teal: #0d9488;
+  --ink: #15283a;
+  --muted: #637588;
+  --line: #dce5ec;
+  --bg: #f3f7fa;
+  --white: #ffffff;
+  --red: #b42318;
+  --green: #067647;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.55 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+button, input { font: inherit; }
+button { cursor: pointer; }
+
+.top {
+  background: linear-gradient(120deg, var(--navy), var(--navy2));
+  color: white;
+  padding: 18px max(18px, calc((100% - 1100px) / 2));
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.logo {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #ffffff55;
+  border-radius: 13px;
+  background: #ffffff12;
+  font-weight: 900;
+  letter-spacing: -1px;
+}
+
+.brand b {
+  display: block;
+  font-size: 16px;
+}
+
+.brand small {
+  display: block;
+  color: #d0e0ec;
+  font-size: 12px;
+}
+
+main {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 30px 16px;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 28px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 16px 45px #092b4510;
+}
+
+.icon {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 18px;
+  border-radius: 14px;
+  background: #e7f5f3;
+  color: #087e75;
+  font-size: 23px;
+}
+
+h1 {
+  margin: 0 0 5px;
+  color: var(--navy);
+  font-size: 26px;
+  letter-spacing: -.5px;
+}
+
+.subtitle {
+  margin: 0 0 22px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.tabs {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 22px;
+  padding: 5px;
+  background: #eef3f6;
+  border-radius: 11px;
+}
+
+.tabs button {
+  flex: 1;
+  padding: 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 750;
+}
+
+.tabs button.active {
+  background: white;
+  color: var(--navy);
+  box-shadow: 0 2px 7px #0b304012;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 15px;
+}
+
+.label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+label {
+  color: #34495c;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #087e75;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.link-btn:hover { text-decoration: underline; }
+
+input {
+  width: 100%;
+  min-height: 46px;
+  padding: 11px 12px;
+  border: 1px solid #cbd7e1;
+  border-radius: 10px;
+  outline: none;
+  background: white;
+  color: var(--ink);
+}
+
+input:focus {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px #0d94881a;
+}
+
+.btn {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 5px;
+  padding: 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--teal);
+  color: white;
+  font-weight: 800;
+}
+
+.btn-secondary {
+  background: #eef3f6;
+  color: var(--navy);
+  margin-top: 10px;
+}
+
+.btn:hover { filter: brightness(.96); }
+.btn:disabled { opacity: .6; cursor: wait; }
+
+.status {
+  display: none;
+  margin-bottom: 16px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+
+.status.show { display: block; }
+.status.err { background: #fff1f0; color: #912018; border: 1px solid #fecdca; }
+.status.ok { background: #ecfdf3; color: #05603a; border: 1px solid #abefc6; }
+.status.info { background: #eff8ff; color: #1849a9; border: 1px solid #b2ddff; }
+
+.note {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+a {
+  color: #087e75;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+a:hover { text-decoration: underline; }
+
+.footer {
+  padding: 18px 12px;
+  color: #8393a2;
+  font-size: 12px;
+  text-align: center;
+}
+
+.hide { display: none !important; }
+
+@media (max-width: 480px) {
+  .top { padding: 15px; }
+  .login-card { padding: 22px 18px; border-radius: 16px; }
+  h1 { font-size: 24px; }
+}
+</style>
+</head>
+
+<body>
+
+<header class="top">
+  <div class="brand">
+    <div class="logo">ST</div>
+    <div>
+      <b>Singodiya Technologies</b>
+      <small>Student Account Services</small>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="login-card">
+    <div class="icon" aria-hidden="true">♙</div>
+
+    <h1 id="heading">Welcome Back</h1>
+    <p class="subtitle" id="subtitle">
+      Sign in using your registered mobile number or email.
+    </p>
+
+    <div class="tabs" id="authTabs">
+      <button type="button" id="loginTab" class="active">Login</button>
+      <button type="button" id="registerTab">Create Account</button>
+    </div>
+
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+
+    <!-- 1. LOGIN FORM -->
+    <form id="loginForm">
+      <div class="field">
+        <label for="loginIdentifier">Mobile Number or Email</label>
+        <input
+          id="loginIdentifier"
+          type="text"
+          autocomplete="username"
+          placeholder="Enter 10-digit mobile or email address"
+          required
+        >
+      </div>
+
+      <div class="field">
+        <div class="label-row">
+          <label for="loginPassword">Password</label>
+          <button type="button" class="link-btn" id="forgotLink">Forgot Password?</button>
+        </div>
+        <input
+          id="loginPassword"
+          type="password"
+          autocomplete="current-password"
+          placeholder="Enter your password"
+          required
+        >
+      </div>
+
+      <button class="btn" id="loginButton" type="submit">
+        Login to Account
+      </button>
+    </form>
+
+    <!-- 2. CREATE ACCOUNT FORM -->
+    <form id="registerForm" class="hide">
+      <div class="field">
+        <label for="regMobile">Mobile Number *</label>
+        <input
+          id="regMobile"
+          type="tel"
+          inputmode="numeric"
+          autocomplete="tel"
+          minlength="10"
+          maxlength="16"
+          placeholder="Enter 10-digit mobile number"
+          required
+        >
+      </div>
+
+      <div class="field">
+        <label for="regEmail">Email Address *</label>
+        <input
+          id="regEmail"
+          type="email"
+          autocomplete="email"
+          placeholder="Enter your email address"
+          required
+        >
+      </div>
+
+      <div class="field">
+        <label for="regPassword">Create Password *</label>
+        <input
+          id="regPassword"
+          type="password"
+          autocomplete="new-password"
+          minlength="6"
+          placeholder="At least 6 characters"
+          required
+        >
+      </div>
+
+      <div class="field">
+        <label for="regConfirm">Confirm Password *</label>
+        <input
+          id="regConfirm"
+          type="password"
+          autocomplete="new-password"
+          minlength="6"
+          placeholder="Re-enter your password"
+          required
+        >
+      </div>
+
+      <button class="btn" id="registerButton" type="submit">
+        Create Account
+      </button>
+    </form>
+
+    <!-- 3. FORGOT PASSWORD (SEND OTP) -->
+    <form id="forgotForm" class="hide">
+      <div class="field">
+        <label for="forgotIdentifier">Registered Mobile Number or Email</label>
+        <input
+          id="forgotIdentifier"
+          type="text"
+          placeholder="Enter your mobile number or email"
+          required
+        >
+      </div>
+
+      <button class="btn" id="sendOtpButton" type="submit">
+        Send Reset OTP
+      </button>
+      <button type="button" class="btn btn-secondary" id="backToLoginFromForgot">
+        ← Back to Login
+      </button>
+    </form>
+
+    <!-- 4. RESET PASSWORD (VERIFY OTP & SET NEW PASSWORD) -->
+    <form id="resetForm" class="hide">
+      <div class="field">
+        <label for="resetOtp">6-Digit OTP</label>
+        <input
+          id="resetOtp"
+          type="text"
+          inputmode="numeric"
+          maxlength="8"
+          placeholder="Enter OTP sent to your email"
+          required
+        >
+      </div>
+
+      <div class="field">
+        <label for="resetNewPassword">New Password</label>
+        <input
+          id="resetNewPassword"
+          type="password"
+          autocomplete="new-password"
+          minlength="6"
+          placeholder="Enter new password"
+          required
+        >
+      </div>
+
+      <div class="field">
+        <label for="resetConfirmPassword">Confirm New Password</label>
+        <input
+          id="resetConfirmPassword"
+          type="password"
+          autocomplete="new-password"
+          minlength="6"
+          placeholder="Re-enter new password"
+          required
+        >
+      </div>
+
+      <button class="btn" id="resetSubmitButton" type="submit">
+        Update Password & Sign In
+      </button>
+      <button type="button" class="btn btn-secondary" id="backToLoginFromReset">
+        ← Cancel
+      </button>
+    </form>
+
+    <div class="note">
+      For account assistance, please contact the institution.
+      <br><br>
+      <a href="/new/fill-form.html">← Go to Application Form</a>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  © <span id="year"></span> Singodiya Technologies · Student Services
+</footer>
+
+<script>
+(() => {
+  'use strict';
+
+  const API_BASE = 'https://internapi.singodiyatechnologies.tech';
+  const REDIRECT_TARGET = '/new/fill-form.html';
+  const TOKEN_KEY = 'student_portal_token';
+  const $ = id => document.getElementById(id);
+
+  let resetIdentifier = '';
+
+  $('year').textContent = new Date().getFullYear();
+
+  function showStatus(message, type = 'info') {
+    const el = $('status');
+    el.className = 'status show ' + type;
+    el.textContent = message;
+  }
+
+  function hideStatus() {
+    $('status').className = 'status';
+    $('status').textContent = '';
+  }
+
+  function saveToken(token) {
+    sessionStorage.setItem(TOKEN_KEY, token);
+    localStorage.setItem(TOKEN_KEY, token);
+  }
+
+  function getSavedToken() {
+    return sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY);
+  }
+
+  function clearSavedToken() {
+    sessionStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(TOKEN_KEY);
+  }
+
+  function setMode(mode) {
+    $('loginForm').classList.toggle('hide', mode !== 'login');
+    $('registerForm').classList.toggle('hide', mode !== 'register');
+    $('forgotForm').classList.toggle('hide', mode !== 'forgot');
+    $('resetForm').classList.toggle('hide', mode !== 'reset');
+
+    const showTabs = mode === 'login' || mode === 'register';
+    $('authTabs').classList.toggle('hide', !showTabs);
+    $('loginTab').classList.toggle('active', mode === 'login');
+    $('registerTab').classList.toggle('active', mode === 'register');
+
+    if (mode === 'login') {
+      $('heading').textContent = 'Welcome Back';
+      $('subtitle').textContent = 'Sign in using your registered mobile number or email.';
+    } else if (mode === 'register') {
+      $('heading').textContent = 'Create Your Account';
+      $('subtitle').textContent = 'Create an account to submit or manage your application.';
+    } else if (mode === 'forgot') {
+      $('heading').textContent = 'Reset Password';
+      $('subtitle').textContent = 'Enter your mobile number or email to receive a reset OTP.';
+    } else if (mode === 'reset') {
+      $('heading').textContent = 'Set New Password';
+      $('subtitle').textContent = 'Enter the OTP sent to your email and choose a new password.';
+    }
+
+    hideStatus();
+  }
+
+  $('loginTab').addEventListener('click', () => setMode('login'));
+  $('registerTab').addEventListener('click', () => setMode('register'));
+  $('forgotLink').addEventListener('click', () => {
+    $('forgotIdentifier').value = $('loginIdentifier').value.trim();
+    setMode('forgot');
+  });
+  $('backToLoginFromForgot').addEventListener('click', () => setMode('login'));
+  $('backToLoginFromReset').addEventListener('click', () => setMode('login'));
+
+  async function request(path, payload) {
+    let response;
+    try {
+      response = await fetch(API_BASE + path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+    } catch {
+      throw new Error(
+        'Unable to connect to the server. Check your internet connection and try again.'
+      );
+    }
+
+    let data = {};
+    try {
+      data = await response.json();
+    } catch {}
+
+    if (!response.ok) {
+      throw new Error(
+        data.detail || data.message || 'The request could not be completed.'
+      );
+    }
+
+    return data;
+  }
+
+  function normalizeMobile(value) {
+    return value.replace(/\D/g, '');
+  }
+
+  function setLoading(buttonId, loading, text) {
+    const button = $(buttonId);
+    button.disabled = loading;
+    button.textContent = text;
+  }
+
+  function getDestination() {
+    const next = new URLSearchParams(location.search).get('next');
+    if (next && next.startsWith('/') && !next.startsWith('//')) {
+      return next;
+    }
+    return REDIRECT_TARGET;
+  }
+
+  // 1. LOGIN SUBMIT (/api/v2/registration/login)
+  $('loginForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    hideStatus();
+
+    const identifier = $('loginIdentifier').value.trim();
+    const password = $('loginPassword').value;
+
+    if (!identifier) {
+      showStatus('Please enter your mobile number or email.', 'err');
+      return;
+    }
+
+    setLoading('loginButton', true, 'Signing In...');
+
+    try {
+      const data = await request('/api/v2/registration/login', {
+        identifier,
+        password
+      });
+
+      if (!data.access_token) {
+        throw new Error('The server did not return an access token.');
+      }
+
+      saveToken(data.access_token);
+      showStatus('Login successful. Redirecting...', 'ok');
+      location.href = getDestination();
+    } catch (error) {
+      showStatus(error.message, 'err');
+    } finally {
+      setLoading('loginButton', false, 'Login to Account');
+    }
+  });
+
+  // 2. REGISTER SUBMIT (/api/v2/registration/signup)
+  $('registerForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    hideStatus();
+
+    const mobile = normalizeMobile($('regMobile').value);
+    const email = $('regEmail').value.trim().toLowerCase();
+    const password = $('regPassword').value;
+    const confirm = $('regConfirm').value;
+
+    if (mobile.length < 10 || mobile.length > 15) {
+      showStatus('Please enter a valid 10-digit mobile number.', 'err');
+      return;
+    }
+
+    if (!email || !email.includes('@')) {
+      showStatus('Please enter a valid email address.', 'err');
+      return;
+    }
+
+    if (password.length < 6) {
+      showStatus('Your password must contain at least 6 characters.', 'err');
+      return;
+    }
+
+    if (password !== confirm) {
+      showStatus('The passwords do not match.', 'err');
+      return;
+    }
+
+    setLoading('registerButton', true, 'Creating Account...');
+
+    try {
+      const data = await request('/api/v2/registration/signup', {
+        mobile_number: mobile,
+        email,
+        password,
+        confirm_password: confirm
+      });
+
+      if (!data.access_token) {
+        showStatus('Account created. Please sign in to continue.', 'info');
+        setMode('login');
+        $('loginIdentifier').value = mobile;
+        return;
+      }
+
+      saveToken(data.access_token);
+      showStatus('Account created successfully. Redirecting...', 'ok');
+      location.href = REDIRECT_TARGET;
+    } catch (error) {
+      showStatus(error.message, 'err');
+    } finally {
+      setLoading('registerButton', false, 'Create Account');
+    }
+  });
+
+  // 3. FORGOT PASSWORD -> SEND OTP (/api/v2/registration/forgot-password)
+  $('forgotForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    hideStatus();
+
+    const identifier = $('forgotIdentifier').value.trim();
+    if (!identifier) {
+      showStatus('Please enter your mobile number or email.', 'err');
+      return;
+    }
+
+    setLoading('sendOtpButton', true, 'Sending OTP...');
+
+    try {
+      const data = await request('/api/v2/registration/forgot-password', {
+        identifier
+      });
+
+      resetIdentifier = identifier;
+      setMode('reset');
+      showStatus(
+        data.message || `OTP sent to ${data.sent_to_email || 'your registered email'}.`,
+        'ok'
+      );
+    } catch (error) {
+      showStatus(error.message, 'err');
+    } finally {
+      setLoading('sendOtpButton', false, 'Send Reset OTP');
+    }
+  });
+
+  // 4. RESET PASSWORD -> VERIFY OTP (/api/v2/registration/reset-password)
+  $('resetForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    hideStatus();
+
+    const otp = $('resetOtp').value.trim();
+    const newPassword = $('resetNewPassword').value;
+    const confirmPassword = $('resetConfirmPassword').value;
+
+    if (newPassword.length < 6) {
+      showStatus('New password must be at least 6 characters.', 'err');
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      showStatus('The passwords do not match.', 'err');
+      return;
+    }
+
+    setLoading('resetSubmitButton', true, 'Updating Password...');
+
+    try {
+      const data = await request('/api/v2/registration/reset-password', {
+        identifier: resetIdentifier,
+        otp,
+        new_password: newPassword,
+        confirm_password: confirmPassword
+      });
+
+      setMode('login');
+      $('loginIdentifier').value = resetIdentifier;
+      showStatus(
+        data.message || 'Password updated successfully. Please sign in.',
+        'ok'
+      );
+    } catch (error) {
+      showStatus(error.message, 'err');
+    } finally {
+      setLoading('resetSubmitButton', false, 'Update Password & Sign In');
+    }
+  });
+
+  // Validate existing session on page load (/api/v2/registration/me)
+  async function checkExistingSession() {
+    const token = getSavedToken();
+    if (!token) return;
+
+    try {
+      const response = await fetch(API_BASE + '/api/v2/registration/me', {
+        headers: { Authorization: 'Bearer ' + token }
+      });
+
+      if (response.ok) {
+        location.replace(REDIRECT_TARGET);
+      } else {
+        clearSavedToken();
+      }
+    } catch {
+      // Keep login form visible if server is unreachable
+    }
+  }
+
+  checkExistingSession();
+})();
+</script>
+
+</body>
+</html>

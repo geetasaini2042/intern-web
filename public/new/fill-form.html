@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#102a43">
+<meta name="description" content="Student Portal of Singodiya Technologies">
+<title>Student Portal | Singodiya Technologies</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+<style>
+:root{--navy:#102a43;--blue:#2563eb;--blue-dark:#1d4ed8;--text:#172b4d;--muted:#64748b;--border:#e2e8f0;--page:#f4f7fb;--green:#15803d;--red:#b91c1c;--amber:#92400e;--radius:17px;--shadow:0 8px 28px rgba(16,42,67,.055)}
+*{box-sizing:border-box}
+body{margin:0;color:var(--text);background:var(--page);font:14px/1.55 "DM Sans",sans-serif}
+button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{opacity:.6;cursor:not-allowed}
+.topbar{position:sticky;top:0;z-index:20;background:rgba(16,42,67,.97);color:#fff;backdrop-filter:blur(12px)}
+.topbar-inner{width:min(1180px,calc(100% - 32px));min-height:68px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}
+.logo{width:41px;height:41px;object-fit:contain;padding:4px;background:#fff;border-radius:12px;flex-shrink:0}
+.brand-name{font:800 14px "Manrope",sans-serif}.brand-sub{color:#c6d5e4;font-size:11px}
+.top-actions{display:flex;align-items:center;gap:12px}
+#headerUser{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:41px;padding:10px 15px;border:1px solid transparent;border-radius:10px;font-size:12px;font-weight:700;text-decoration:none;transition:.15s}
+.btn-primary{color:#fff;background:var(--blue)}.btn-primary:hover{background:var(--blue-dark)}
+.btn-secondary{color:#334155;background:#fff;border-color:#dbe3ed}.btn-secondary:hover{background:#f8fafc}
+.btn-small{min-height:35px;padding:8px 11px;font-size:11px}.btn-block{width:100%}
+.logout{color:#fff;background:transparent;border-color:#526a80}.logout:hover{background:rgba(255,255,255,.08)}
+.page{width:min(1180px,calc(100% - 32px));margin:25px auto 45px}
+.hero{padding:29px;border-radius:21px;color:#fff;background:linear-gradient(120deg,#102a43,#17496b 72%,#2563eb);box-shadow:var(--shadow)}
+.eyebrow{color:#c9e0ff;font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase}
+h1{margin:10px 0 8px;font:800 clamp(25px,4vw,34px)/1.2 "Manrope",sans-serif}
+.hero p{max-width:650px;margin:0;color:#d5e4f2}
+.reg-badge{display:inline-flex;align-items:center;gap:7px;margin-top:14px;padding:6px 12px;border-radius:50px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);font:700 12px "Manrope",sans-serif;color:#fff}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0 24px}
+.stat{display:flex;align-items:center;gap:13px;padding:17px;background:#fff;border:1px solid var(--border);border-radius:15px;box-shadow:var(--shadow);min-width:0}
+.stat-icon{width:42px;height:42px;flex-shrink:0;display:grid;place-items:center;color:var(--blue);background:#eff6ff;border-radius:12px;font-size:17px}
+.stat-label{color:var(--muted);font-size:11px}.stat-value{font:800 14px "Manrope",sans-serif;overflow-wrap:anywhere}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 275px;gap:20px;align-items:start}
+.main-form{min-width:0;display:grid;gap:19px}.side{display:grid;gap:18px;min-width:0}
+.panel{min-width:0;background:#fff;border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+.panel-head{padding:21px 23px 17px;border-bottom:1px solid #edf1f6;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.panel-head h2{margin:0;font:800 17px "Manrope",sans-serif}.panel-head p{color:var(--muted);font-size:12px;margin:5px 0 0}
+.panel-body{padding:22px}
+.kicker{display:flex;align-items:center;gap:9px;margin:3px 0 16px;font:800 13px "Manrope",sans-serif}.kicker i{color:var(--blue)}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.field{min-width:0}.field.full{grid-column:1/-1}
+.field label{display:block;margin-bottom:7px;color:#34465c;font-size:12px;font-weight:700}
+.req{color:#dc2626}
+.field input,.field select,.field textarea{display:block;width:100%;min-height:44px;padding:11px 12px;color:var(--text);background:#fff;border:1px solid #dbe3ed;border-radius:10px;outline:none;transition:.15s}
+.field input[readonly]{background:#f8fafc;color:#475569}
+.field textarea{min-height:88px;resize:vertical}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:#60a5fa;box-shadow:0 0 0 3px rgba(37,99,235,.09)}
+.field input::placeholder,.field textarea::placeholder{color:#9aa8b8}
+.field input.ss-search{min-height:38px;padding:8px 11px;margin-bottom:6px;font-size:12px;background:#f8fafc}
+.hint{display:block;color:var(--muted);font-size:11px;margin-top:6px}
+.photo-area{display:flex;align-items:center;gap:16px;padding:15px;margin-bottom:25px;border:1px solid var(--border);border-radius:13px;background:#fbfdff}
+.photo-preview{width:80px;height:80px;flex:0 0 80px;display:grid;place-items:center;overflow:hidden;color:var(--blue);background:#eff6ff;border:1px solid #dbeafe;border-radius:16px;font-size:25px}
+.photo-preview img{width:100%;height:100%;object-fit:cover}
+.photo-copy{flex:1;min-width:0}.photo-copy strong{font-size:13px}
+.photo-copy p{margin:4px 0 10px;color:var(--muted);font-size:11px}
+.photo-actions{display:flex;gap:8px;flex-wrap:wrap}
+.photo-state{margin-top:7px;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+.file-input{display:none!important}
+.document-list{display:grid;gap:15px}
+.document-card{overflow:hidden;border:1px solid var(--border);border-radius:14px;background:#fff}
+.document-top{display:flex;align-items:flex-start;gap:12px;padding:16px 16px 10px}
+.document-icon{width:41px;height:41px;flex:0 0 41px;display:grid;place-items:center;color:#be123c;background:#fff1f2;border-radius:12px;font-size:17px}
+.document-icon.blue{color:var(--blue);background:#eff6ff}
+.document-title{font-size:13px;font-weight:800}.document-description{color:var(--muted);font-size:11px;margin:4px 0 0}
+.document-status{display:flex;align-items:flex-start;gap:7px;padding:0 16px 12px;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+.document-status i{margin-top:3px}
+.document-status.success{color:var(--green)}.document-status.error{color:var(--red)}.document-status.pending{color:var(--amber)}
+.document-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:12px 16px 15px;background:#fbfcfe;border-top:1px solid #edf1f6}
+.file-name{flex:1;min-width:120px;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+.result-detail{margin:0 16px 14px;padding:14px;border-radius:11px;background:#f8fafc;border:1px solid #edf1f6}
+.inline-note{margin-top:14px;padding:12px 14px;color:#52647a;background:#f8fafc;border-radius:10px;font-size:11px}
+.inline-note i{color:var(--blue);margin-right:6px}
+.final-submit{padding:22px;border:1px solid #d7e3f3;border-radius:17px;background:#fff;box-shadow:var(--shadow)}
+.final-submit h2{margin:0 0 6px;font:800 17px "Manrope",sans-serif}
+.final-submit p{margin:0 0 16px;color:var(--muted);font-size:12px}
+.submit-btn{width:100%;min-height:51px;font-size:13px;border-radius:12px}
+.submit-note{display:flex;align-items:flex-start;gap:8px;color:var(--muted);font-size:11px;margin-top:12px}
+.submit-note i{color:var(--green);margin-top:3px}
+.side-card{padding:19px}.side-title{margin:0 0 14px;font:800 14px "Manrope",sans-serif}
+.status-box{display:flex;align-items:flex-start;gap:10px;padding:13px;border:1px solid #edf1f6;border-radius:11px;background:#f8fafc}
+.status-box>i{margin-top:3px;color:var(--blue)}
+.status-box strong{display:block;font-size:12px;margin-bottom:4px}.status-box p{margin:0;color:var(--muted);font-size:11px}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border-radius:50px;background:#eff6ff;color:#1d4ed8;font-size:10px;font-weight:800;text-transform:capitalize}
+.pill.pending{color:#92400e;background:#fef3c7}.pill.approved,.pill.active{color:#166534;background:#dcfce7}.pill.rejected{color:#991b1b;background:#fee2e2}.pill.draft{color:#475569;background:#e2e8f0}
+.progress-track{height:7px;margin-top:10px;background:#e8eef5;border-radius:20px;overflow:hidden}
+#progressBar{height:100%;width:0;background:var(--blue);border-radius:20px;transition:width .2s}
+.request-list{display:grid;gap:10px}
+.request-item{padding:12px;border:1px solid var(--border);border-radius:11px}
+.request-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.request-head strong{font-size:11px}
+.request-item p{color:var(--muted);font-size:11px;margin:7px 0 0;overflow-wrap:anywhere}
+.empty{padding:16px 4px;text-align:center;color:var(--muted);font-size:11px}
+.empty i{display:block;margin-bottom:8px;color:#94a3b8;font-size:22px}
+.alert{display:none;margin-top:16px;padding:13px 14px;border:1px solid;border-radius:11px;font-size:12px;overflow-wrap:anywhere}
+.alert.show{display:block}
+.alert.success{background:#f0fdf4;border-color:#bbf7d0;color:#166534}.alert.error{background:#fef2f2;border-color:#fecaca;color:#991b1b}.alert.info{background:#eff6ff;border-color:#bfdbfe;color:#1e40af}
+.toast{position:fixed;right:18px;bottom:18px;z-index:100;width:min(420px,calc(100% - 36px));padding:14px 16px;border-radius:12px;color:#fff;background:var(--navy);box-shadow:0 12px 35px #0002;display:none;font-size:12px;overflow-wrap:anywhere}
+.toast.show{display:block}.toast.success{background:#166534}.toast.error{background:#991b1b}
+.loading{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(244,247,251,.95);backdrop-filter:blur(5px)}
+.loading-box{width:min(330px,100%);padding:28px;text-align:center;background:#fff;border:1px solid var(--border);border-radius:17px;box-shadow:var(--shadow)}
+.spinner{width:34px;height:34px;margin:0 auto 14px;border:3px solid #dbeafe;border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-box strong{display:block;font:800 14px "Manrope",sans-serif}.loading-box p{margin:6px 0 0;color:var(--muted);font-size:12px}
+footer{padding:25px 10px;text-align:center;color:#718096;font-size:11px}footer strong{color:#42566d}
+.hidden{display:none!important}
+@media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr) 245px;gap:14px}.panel-body,.panel-head{padding-left:18px;padding-right:18px}}
+@media(max-width:720px){.layout{grid-template-columns:1fr}.side{grid-template-columns:repeat(2,minmax(0,1fr))}.page{margin-top:16px}.hero{padding:23px}.stats{gap:9px}.stat{padding:12px;gap:9px}.stat-icon{width:35px;height:35px}}
+@media(max-width:480px){
+.topbar-inner,.page{width:calc(100% - 22px)}.topbar-inner{min-height:62px}.logo{width:35px;height:35px}.brand-name{font-size:12px}.brand-sub{font-size:9px}
+#headerUser{display:none}.logout{padding:8px 9px;min-height:35px}
+.hero{padding:20px 17px;border-radius:17px}h1{font-size:25px}.hero p{font-size:12px}
+.stats{grid-template-columns:1fr;margin:13px 0 18px}.stat-value{font-size:13px}
+.panel-head{padding:18px 15px 15px}.panel-head h2{font-size:15px}.panel-body{padding:16px 14px}
+.form-grid{grid-template-columns:1fr;gap:14px}.field.full{grid-column:auto}
+.photo-area{align-items:flex-start;gap:11px;padding:11px}.photo-preview{width:62px;height:62px;flex-basis:62px}
+.document-top{padding:13px 12px 9px}.document-status{padding:0 12px 10px}.document-actions{padding:11px 12px 13px}.document-actions .btn{flex:1}
+.file-name{flex-basis:100%;order:-1}.result-detail{margin-left:12px;margin-right:12px}
+.side{grid-template-columns:1fr}.side-card{padding:16px}.final-submit{padding:18px 15px}.toast{right:11px;bottom:11px;width:calc(100% - 22px)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+
+<body>
+<div class="loading" id="loadingScreen">
+  <div class="loading-box"><div class="spinner"></div><strong>Loading Student Portal</strong><p>Verifying your account…</p></div>
+</div>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <img class="logo" src="/logo.png" alt="Singodiya Technologies" onerror="this.style.display='none'">
+      <div><div class="brand-name">Singodiya Technologies</div><div class="brand-sub">Student Services Portal</div></div>
+    </div>
+    <div class="top-actions">
+      <span id="headerUser">Student account</span>
+      <button class="btn logout" id="logoutBtn" type="button"><i class="fa-solid fa-arrow-right-from-bracket"></i> Logout</button>
+    </div>
+  </div>
+</header>
+
+<main class="page">
+  <section class="hero">
+    <div class="eyebrow"><i class="fa-solid fa-shield-halved"></i> Secure Student Portal</div>
+    <h1 id="welcomeTitle">Welcome to your portal</h1>
+    <p id="heroSubtitle">Manage your student information, upload the required documents and submit your application for administrative review.</p>
+    <div class="reg-badge hidden" id="regNumberBadge"><i class="fa-solid fa-id-badge"></i> <span id="regNumberText"></span></div>
+  </section>
+
+  <section class="stats">
+    <div class="stat"><div class="stat-icon"><i class="fa-regular fa-user"></i></div><div><div class="stat-label">Account</div><div class="stat-value" id="accountStatus">Active</div></div></div>
+    <div class="stat"><div class="stat-icon"><i class="fa-regular fa-file-lines"></i></div><div><div class="stat-label">Application status</div><div class="stat-value" id="applicationStatus">Not submitted</div></div></div>
+    <div class="stat"><div class="stat-icon"><i class="fa-solid fa-cloud-arrow-up"></i></div><div><div class="stat-label">Required documents</div><div class="stat-value" id="documentCount">0 of 2 uploaded</div></div></div>
+  </section>
+
+  <div class="layout">
+    <form class="main-form" id="studentForm" novalidate>
+      <section class="panel">
+        <div class="panel-head">
+          <div><h2>Student Information</h2><p>Complete all required fields carefully.</p></div>
+          <span class="pill" id="formMode">New application</span>
+        </div>
+
+        <div class="panel-body">
+          <div class="photo-area">
+            <div class="photo-preview" id="photoPreview"><i class="fa-regular fa-user"></i></div>
+            <div class="photo-copy">
+              <strong>Profile photograph <span class="req">*</span></strong>
+              <p>JPG, PNG or WEBP. Maximum 10 MB allowed.</p>
+              <input class="file-input" type="file" id="photoFile" accept="image/jpeg,image/png,image/webp">
+              <div class="photo-actions">
+                <button class="btn btn-secondary btn-small" type="button" id="choosePhotoBtn"><i class="fa-regular fa-image"></i> Choose photo</button>
+                <button class="btn btn-primary btn-small" type="button" id="uploadPhotoBtn"><i class="fa-solid fa-cloud-arrow-up"></i> Upload photo</button>
+              </div>
+              <div class="photo-state" id="photoStatus" role="status">No photo uploaded yet.</div>
+            </div>
+          </div>
+
+          <div class="kicker"><i class="fa-regular fa-id-card"></i> Personal details</div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="full_name">Full name <span class="req">*</span></label>
+              <input id="full_name" name="full_name" required maxlength="150" autocomplete="name" placeholder="Enter your full name">
+            </div>
+            <div class="field">
+              <label for="father_name">Father's name <span class="req">*</span></label>
+              <input id="father_name" name="father_name" required maxlength="150" placeholder="Enter father's name">
+            </div>
+            <div class="field">
+              <label for="date_of_birth">Date of birth <span class="req">*</span></label>
+              <input id="date_of_birth" name="date_of_birth" type="date" required>
+            </div>
+            <div class="field">
+              <label for="gender">Gender <span class="req">*</span></label>
+              <select id="gender" name="gender" required data-ph="Enter gender"><option value="">Select gender</option></select>
+            </div>
+            <div class="field">
+              <label for="email">Email address <span class="req">*</span></label>
+              <input id="email" name="email" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com">
+            </div>
+            <div class="field">
+              <label for="mobile_number">Portal mobile number</label>
+              <input id="mobile_number" name="mobile_number" readonly placeholder="Loaded from your account">
+              <span class="hint">Managed by your authenticated portal account.</span>
+            </div>
+            <div class="field full">
+              <label for="address">Residential address <span class="req">*</span></label>
+              <textarea id="address" name="address" required maxlength="2000" placeholder="Enter your complete address"></textarea>
+            </div>
+          </div>
+
+          <div class="kicker" style="margin-top:28px"><i class="fa-solid fa-graduation-cap"></i> Academic details</div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="college_name">College / Institution <span class="req">*</span></label>
+              <select id="college_name" name="college_name" required data-ph="Enter institution name"><option value="">Select college</option></select>
+            </div>
+            <div class="field">
+              <label for="course">Course / Programme <span class="req">*</span></label>
+              <select id="course" name="course" required data-ph="e.g. B.Sc., B.Com., B.Tech."><option value="">Select course</option></select>
+            </div>
+            <div class="field">
+              <label for="year_semester">Current year / semester <span class="req">*</span></label>
+              <select id="year_semester" name="year_semester" required data-ph="e.g. First Year / Semester I"><option value="">Select year / semester</option></select>
+            </div>
+            <div class="field">
+              <label for="roll_number">Roll number <span class="req">*</span></label>
+              <input id="roll_number" name="roll_number" required maxlength="100" placeholder="Enter roll number">
+            </div>
+            <div class="field">
+              <label for="enrollment_number">Enrollment number <span class="req">*</span></label>
+              <input id="enrollment_number" name="enrollment_number" required maxlength="100" placeholder="Enter enrollment number">
+            </div>
+            <div class="field">
+              <label for="domain">Internship / Study domain <span class="req">*</span></label>
+              <select id="domain" name="domain" required data-ph="e.g. Web Development"><option value="">Select domain</option></select>
+            </div>
+          </div>
+          <div class="alert" id="formAlert" role="alert"></div>
+        </div>
+      </section>
+
+      <section class="panel" id="documentsPanel">
+        <div class="panel-head">
+          <div>
+            <h2>Supporting Documents</h2>
+            <p id="docsSubtitle">Upload each file separately. Wait for the upload confirmation.</p>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="document-list">
+            <article class="document-card" id="receiptCard">
+              <div class="document-top">
+                <div class="document-icon"><i class="fa-regular fa-file-pdf"></i></div>
+                <div>
+                  <div class="document-title">Fee Receipt <span class="req" id="receiptReqStar">*</span></div>
+                  <p class="document-description">Fee receipt or payment proof. PDF, JPG, PNG or WEBP.</p>
+                </div>
+              </div>
+              <div class="document-status" id="receiptStatus" role="status"><i class="fa-regular fa-circle"></i><span>No file uploaded yet.</span></div>
+              <div class="document-actions">
+                <input class="file-input" type="file" id="receiptFile" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp">
+                <span class="file-name" id="receiptFileName">No file selected</span>
+                <button class="btn btn-secondary btn-small" type="button" id="chooseReceiptBtn"><i class="fa-solid fa-folder-open"></i> Choose file</button>
+                <button class="btn btn-primary btn-small" type="button" id="uploadReceiptBtn"><i class="fa-solid fa-cloud-arrow-up"></i> Upload receipt</button>
+              </div>
+            </article>
+
+            <article class="document-card" id="resultCard">
+              <div class="document-top">
+                <div class="document-icon blue"><i class="fa-solid fa-file-circle-check"></i></div>
+                <div>
+                  <div class="document-title">Result / Marksheet <span class="req" id="resultReqStar">*</span></div>
+                  <p class="document-description">Upload your result or marksheet in PDF format.</p>
+                </div>
+              </div>
+              <div class="result-detail">
+                <div class="field">
+                  <label for="result_year_semester">Result year / semester <span class="req" id="resultSemReqStar">*</span></label>
+                  <select id="result_year_semester" required data-ph="e.g. 2025–26, Semester I"><option value="">Select result year / semester</option></select>
+                  <span class="hint">This value is sent as result_year_semester to the backend.</span>
+                </div>
+              </div>
+              <div class="document-status" id="resultStatus" role="status"><i class="fa-regular fa-circle"></i><span>No file uploaded yet.</span></div>
+              <div class="document-actions">
+                <input class="file-input" type="file" id="resultFile" accept=".pdf,application/pdf">
+                <span class="file-name" id="resultFileName">No file selected</span>
+                <button class="btn btn-secondary btn-small" type="button" id="chooseResultBtn"><i class="fa-solid fa-folder-open"></i> Choose file</button>
+                <button class="btn btn-primary btn-small" type="button" id="uploadResultBtn"><i class="fa-solid fa-cloud-arrow-up"></i> Upload result</button>
+              </div>
+            </article>
+          </div>
+          <div class="inline-note"><i class="fa-solid fa-circle-info"></i>Files up to 10 MB are supported. If you select a different file after uploading, upload that new file again before submitting.</div>
+        </div>
+      </section>
+
+      <section class="final-submit" id="finalSubmitArea">
+        <h2 id="submitAreaTitle">Review and submit</h2>
+        <p id="submitAreaDesc">Confirm that your information is correct and both required documents show “Uploaded successfully”. Your application will then be sent for administrative review.</p>
+        <button class="btn btn-primary submit-btn" id="submitBtn" type="submit"><i class="fa-solid fa-paper-plane"></i> <span id="submitBtnText">Submit application</span></button>
+        <div class="submit-note"><i class="fa-solid fa-lock"></i><span>Your application is submitted securely. Official registration details are managed by the administration.</span></div>
+      </section>
+    </form>
+
+    <aside class="side">
+      <section class="panel side-card">
+        <h3 class="side-title">Application overview</h3>
+        <div class="status-box">
+          <i class="fa-solid fa-circle-info"></i>
+          <div><strong id="sideStatusTitle">Ready to get started</strong><p id="sideStatusDescription">Complete your details and upload the required documents.</p></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;gap:8px;margin-top:15px;font-size:11px">
+          <span style="color:var(--muted)">Document progress</span><strong id="progressText">0%</strong>
+        </div>
+        <div class="progress-track"><div id="progressBar"></div></div>
+      </section>
+
+      <section class="panel side-card">
+        <h3 class="side-title">What happens next?</h3>
+        <div class="status-box" style="margin-bottom:10px"><i class="fa-regular fa-pen-to-square"></i><div><strong>1. Complete your details</strong><p>Provide accurate personal and academic information.</p></div></div>
+        <div class="status-box" style="margin-bottom:10px"><i class="fa-solid fa-cloud-arrow-up"></i><div><strong>2. Upload documents</strong><p>Upload the receipt and result PDF.</p></div></div>
+        <div class="status-box" style="margin-bottom:10px"><i class="fa-regular fa-clipboard"></i><div><strong>3. Administrative review</strong><p>Your application will be reviewed by the administration.</p></div></div>
+        <div class="status-box"><i class="fa-solid fa-check"></i><div><strong>4. Check your status</strong><p>Review the latest request status in this portal.</p></div></div>
+      </section>
+
+      <section class="panel side-card">
+        <h3 class="side-title">Your recent requests</h3>
+        <div class="request-list" id="requestList"><div class="empty"><i class="fa-regular fa-folder-open"></i>No requests found yet.</div></div>
+      </section>
+
+      <section class="panel side-card">
+        <h3 class="side-title">Need help?</h3>
+        <div class="status-box"><i class="fa-regular fa-envelope"></i><div><strong>Student support</strong><p>For account or application issues, contact the portal administrator.</p></div></div>
+        <a class="btn btn-secondary btn-block" style="margin-top:12px" href="mailto:support@singodiyatechnologies.tech"><i class="fa-regular fa-paper-plane"></i> Contact support</a>
+      </section>
+    </aside>
+  </div>
+
+  <footer><strong>Singodiya Technologies</strong><br>Student Services Portal · Keep your account credentials private.</footer>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+
+const API_BASE = "https://internapi.singodiyatechnologies.tech";
+const LOGIN_PAGE = "/user-login";
+const TOKEN_KEY = "student_portal_token";
+const DRAFT_KEY = "student_portal_draft_v2";
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+const $ = (id) => document.getElementById(id);
+
+const fieldNames = [
+  "full_name",
+  "father_name",
+  "date_of_birth",
+  "gender",
+  "email",
+  "college_name",
+  "course",
+  "year_semester",
+  "roll_number",
+  "enrollment_number",
+  "domain",
+  "address"
+];
+
+const state = {
+  me: null,
+  linkedStudent: false,
+  pendingRequest: null,
+  photoUrl: "",
+  uploaded: { fee_receipt: null, result_pdf: null },
+  busy: false
+};
+
+function token() {
+  return sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY);
+}
+
+function clearToken() {
+  sessionStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(TOKEN_KEY);
+}
+
+function showLoading(show, message) {
+  $("loadingScreen").style.display = show ? "flex" : "none";
+  if (message) $("loadingScreen").querySelector("p").textContent = message;
+}
+
+function toast(message, type = "") {
+  const el = $("toast");
+  el.textContent = message;
+  el.className = `toast show ${type}`;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => el.className = "toast", 5000);
+}
+
+function showAlert(message, type = "error") {
+  const el = $("formAlert");
+  el.textContent = message;
+  el.className = `alert show ${type}`;
+  el.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+function clearAlert() {
+  $("formAlert").textContent = "";
+  $("formAlert").className = "alert";
+}
+
+function unwrap(data) {
+  return data && typeof data === "object" ? data : {};
+}
+
+function errorMessage(data, fallback) {
+  if (typeof data?.detail === "string") return data.detail;
+  if (Array.isArray(data?.detail)) return data.detail.map(x => x.msg || JSON.stringify(x)).join(", ");
+  if (typeof data?.message === "string") return data.message;
+  if (typeof data?.error === "string") return data.error;
+  return fallback;
+}
+
+async function api(path, options = {}) {
+  const headers = new Headers(options.headers || {});
+  const accessToken = token();
+  if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+
+  const isForm = options.body instanceof FormData;
+  if (options.body && !isForm && typeof options.body !== "string") {
+    options.body = JSON.stringify(options.body);
+    headers.set("Content-Type", "application/json");
+  }
+  if (typeof options.body === "string" && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, { ...options, headers, credentials: "omit" });
+  } catch (_) {
+    throw new Error("Could not connect to the server. Check your connection or API availability.");
+  }
+
+  let data = {};
+  const contentType = response.headers.get("content-type") || "";
+  try {
+    data = contentType.includes("application/json")
+      ? await response.json()
+      : { detail: (await response.text()).slice(0, 500) };
+  } catch (_) {}
+
+  if (response.status === 401) {
+    clearToken();
+    window.location.replace(LOGIN_PAGE);
+    throw new Error("Your session has expired. Please log in again.");
+  }
+  if (!response.ok) {
+    throw new Error(errorMessage(data, `Request failed (${response.status}).`));
+  }
+  return data;
+}
+
+function safeUrl(value) {
+  if (!value || typeof value !== "string") return "";
+  try {
+    const url = new URL(value, API_BASE);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return "";
+    return url.href;
+  } catch (_) {
+    return "";
+  }
+}
+
+function sizeLabel(size) {
+  return size < 1024 * 1024
+    ? `${Math.ceil(size / 1024)} KB`
+    : `${(size / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function validateFile(file, kind) {
+  if (!file) return "Choose a file first.";
+  if (file.size > MAX_FILE_BYTES) return "The file must be 10 MB or smaller.";
+  const name = file.name || "";
+  const type = (file.type || "").toLowerCase();
+
+  if (kind === "photo" && !["image/jpeg", "image/png", "image/webp"].includes(type)) {
+    return "Choose a JPG, PNG or WEBP image.";
+  }
+  if (kind === "receipt") {
+    if (!/\.(pdf|jpe?g|png|webp)$/i.test(name)) return "The fee receipt must be PDF, JPG, PNG or WEBP.";
+    if (type && !["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(type)) {
+      return "Unsupported fee receipt file type.";
+    }
+  }
+  if (kind === "result" && (!/\.pdf$/i.test(name) || (type && type !== "application/pdf"))) {
+    return "The result/marksheet must be a PDF file.";
+  }
+  return "";
+}
+
+function setBusy(button, busy, label) {
+  if (!button.dataset.originalHtml) button.dataset.originalHtml = button.innerHTML;
+  if (busy) {
+    button.disabled = true;
+    button.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${label || "Please wait…"}`;
+  } else {
+    button.disabled = false;
+    button.innerHTML = button.dataset.originalHtml;
+  }
+}
+
+function setDocStatus(id, message, type = "") {
+  const el = $(id);
+  el.className = `document-status${type ? " " + type : ""}`;
+  const icon = document.createElement("i");
+  icon.className =
+    type === "success"
+      ? "fa-solid fa-circle-check"
+      : type === "error"
+      ? "fa-solid fa-circle-exclamation"
+      : type === "pending"
+      ? "fa-solid fa-clock"
+      : "fa-regular fa-circle";
+  const span = document.createElement("span");
+  span.textContent = message;
+  el.replaceChildren(icon, span);
+}
+
+function setPhotoPreview(url) {
+  const preview = $("photoPreview");
+  preview.replaceChildren();
+  const fallback = () => {
+    preview.replaceChildren();
+    const i = document.createElement("i");
+    i.className = "fa-regular fa-user";
+    preview.append(i);
+  };
+  if (!url) return fallback();
+  const img = document.createElement("img");
+  img.src = url;
+  img.alt = "Student photograph";
+  img.referrerPolicy = "no-referrer";
+  img.onerror = fallback;
+  preview.append(img);
+}
+
+// =====================================================
+// DROPDOWNS: options come from /details.json
+// =====================================================
+const DROPDOWNS = {
+  gender: ["genders", "gender"],
+  college_name: ["colleges", "college", "college_list", "college_names"],
+  course: ["courses", "course", "course_list"],
+  year_semester: ["year_semester", "year_semesters", "semesters", "years"],
+  domain: ["domains", "domain", "internship_domains"],
+  result_year_semester: ["result_year_semester", "year_semester", "year_semesters", "semesters", "years"]
+};
+const SEARCH_MIN = 8;
+
+function toList(v) {
+  return (Array.isArray(v) ? v : [])
+    .map(x => typeof x === "string" ? x.trim() : String((x && (x.name || x.label || x.value || x.title)) || "").trim())
+    .filter(Boolean);
+}
+
+function fillSelect(sel, list, selected, q = "") {
+  const s = q.toLowerCase();
+  const items = list.filter(o => !s || o.toLowerCase().includes(s));
+  if (selected && !items.includes(selected)) items.unshift(selected);
+  sel.replaceChildren(new Option(sel.dataset.label || "Select…", ""));
+  for (const o of items) sel.add(new Option(o, o));
+  sel.value = selected || "";
+}
+
+function toTextInput(sel) {
+  const input = document.createElement("input");
+  input.id = sel.id;
+  input.name = sel.name || sel.id;
+  input.required = sel.required;
+  input.maxLength = 200;
+  input.placeholder = sel.dataset.ph || "";
+  input.value = sel.value;
+  sel.replaceWith(input);
+}
+
+function buildDropdown(id, list) {
+  const sel = $(id);
+  if (!sel) return;
+  if (!list.length) return toTextInput(sel);
+
+  sel.dataset.label = sel.options[0] ? sel.options[0].textContent : "Select…";
+  fillSelect(sel, list, "");
+
+  if (list.length > SEARCH_MIN) {
+    const search = document.createElement("input");
+    search.type = "search";
+    search.className = "ss-search";
+    search.autocomplete = "off";
+    search.placeholder = "🔍 Search…";
+    search.setAttribute("aria-label", "Search options");
+    search.addEventListener("input", () => fillSelect(sel, list, sel.value, search.value.trim()));
+    search.addEventListener("keydown", e => {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      const first = sel.options[1];
+      if (first && !sel.value) {
+        sel.value = first.value;
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
+    sel.parentNode.insertBefore(search, sel);
+  }
+}
+
+async function initDropdowns() {
+  let raw = {};
+  try {
+    const res = await fetch("/details.json", { cache: "no-store" });
+    if (!res.ok) throw new Error("bad status");
+    raw = await res.json();
+  } catch (_) {
+    // Fallback to text inputs if details.json is unavailable
+  }
+
+  for (const [id, keys] of Object.entries(DROPDOWNS)) {
+    let list = [];
+    for (const k of keys) {
+      if (raw && raw[k]) {
+        list = toList(raw[k]);
+        if (list.length) break;
+      }
+    }
+    if (id === "gender" && !list.length) {
+      list = ["Male", "Female", "Other", "Prefer not to say"];
+    }
+    buildDropdown(id, list);
+  }
+}
+
+function setFieldValue(el, value) {
+  if (!el) return;
+  const v = String(value ?? "");
+  if (el.tagName === "SELECT" && v && ![...el.options].some(o => o.value === v)) {
+    el.add(new Option(v, v));
+  }
+  el.value = v;
+}
+
+// =====================================================
+// NORMALIZE DATA FROM BOTH `intern_profile` & `student_data`
+// =====================================================
+
+function normalizeProfileObject(raw = {}) {
+  return {
+    full_name: raw.full_name || raw.name || "",
+    father_name: raw.father_name || "",
+    date_of_birth: raw.date_of_birth || raw.dob || "",
+    gender: raw.gender || "",
+    email: raw.email || "",
+    mobile_number: raw.mobile_number || raw.phone || "",
+    address: raw.address || "",
+    college_name: raw.college_name || raw.college || "",
+    course: raw.course || "",
+    year_semester: raw.year_semester || raw.year || "",
+    roll_number: raw.roll_number || "",
+    enrollment_number: raw.enrollment_number || raw.enrollment || "",
+    domain: raw.domain || raw.internship_program || "",
+    photo_url: raw.photo_url || raw.profile_image || raw.profile_photo || "",
+    fee_receipt_url: raw.fee_receipt_url || "",
+    result_document_url: raw.result_document_url || "",
+    result_year_semester: raw.result_year_semester || "",
+    registration_number: raw.registration_number || raw.intern_id || ""
+  };
+}
+
+function collectStudentData() {
+  const data = {};
+  for (const name of fieldNames) {
+    data[name] = $(name).value.trim();
+  }
+  data.mobile_number = $("mobile_number").value.trim();
+  if (state.photoUrl) data.photo_url = state.photoUrl;
+  return data;
+}
+
+function populateFields(raw = {}) {
+  const data = normalizeProfileObject(raw);
+  for (const name of fieldNames) {
+    if (data[name] !== undefined && data[name] !== null && data[name] !== "") {
+      setFieldValue($(name), data[name]);
+    }
+  }
+  if (data.mobile_number) $("mobile_number").value = String(data.mobile_number);
+
+  const photoUrl = safeUrl(data.photo_url);
+  if (photoUrl) {
+    state.photoUrl = photoUrl;
+    setPhotoPreview(photoUrl);
+    $("photoStatus").textContent = "Previously uploaded photo loaded.";
+  }
+}
+
+function saveDraft() {
+  if (state.linkedStudent || state.pendingRequest) return;
+  try {
+    localStorage.setItem(
+      DRAFT_KEY,
+      JSON.stringify({
+        student_data: collectStudentData(),
+        result_year_semester: $("result_year_semester").value.trim()
+      })
+    );
+  } catch (_) {}
+}
+
+function loadDraft() {
+  if (state.linkedStudent || state.pendingRequest) return;
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return;
+    const draft = JSON.parse(raw);
+    if (draft.student_data) populateFields(draft.student_data);
+    if (draft.result_year_semester) setFieldValue($("result_year_semester"), draft.result_year_semester);
+  } catch (_) {}
+}
+
+function setFormMode() {
+  let modeText = "New application", btnText = "Submit application", pillClass = "pill";
+  const isProfileUpdate = state.linkedStudent && !state.pendingRequest;
+
+  if (state.pendingRequest) {
+    modeText = state.pendingRequest.request_type === "profile" ? "Edit profile request" : "Edit application";
+    pillClass = "pill " + (state.pendingRequest.status || "pending");
+    btnText = "Update & resubmit";
+  } else if (state.linkedStudent) {
+    modeText = "Profile update";
+    pillClass = "pill approved";
+    btnText = "Submit profile update";
+  }
+
+  $("formMode").textContent = modeText;
+  $("formMode").className = pillClass;
+
+  // Profile update mode me supporting documents optional ho jate hain
+  const resultSemEl = $("result_year_semester");
+  if (isProfileUpdate) {
+    $("receiptReqStar").classList.add("hidden");
+    $("resultReqStar").classList.add("hidden");
+    $("resultSemReqStar").classList.add("hidden");
+    if (resultSemEl) resultSemEl.required = false;
+    $("docsSubtitle").textContent = "Optional for profile updates. Upload only if you want to attach new documents.";
+    $("submitAreaTitle").textContent = "Request profile update";
+    $("submitAreaDesc").textContent = "Update your personal or academic details and submit them for administrative approval.";
+  } else {
+    $("receiptReqStar").classList.remove("hidden");
+    $("resultReqStar").classList.remove("hidden");
+    $("resultSemReqStar").classList.remove("hidden");
+    if (resultSemEl) resultSemEl.required = true;
+    $("docsSubtitle").textContent = "Upload each file separately. Wait for the upload confirmation.";
+    $("submitAreaTitle").textContent = "Review and submit";
+    $("submitAreaDesc").textContent = "Confirm that your information is correct and both required documents show “Uploaded successfully”.";
+  }
+
+  const btnSpan = $("submitBtnText");
+  if (btnSpan) btnSpan.textContent = btnText;
+  const submitBtn = $("submitBtn");
+  if (submitBtn && submitBtn.dataset.originalHtml) {
+    submitBtn.dataset.originalHtml = `<i class="fa-solid fa-paper-plane"></i> <span id="submitBtnText">${btnText}</span>`;
+  }
+}
+
+// ---------- Profile photo upload ----------
+$("choosePhotoBtn").addEventListener("click", () => $("photoFile").click());
+
+$("photoFile").addEventListener("change", () => {
+  const file = $("photoFile").files[0];
+  if (!file) return;
+  const error = validateFile(file, "photo");
+  if (error) {
+    $("photoFile").value = "";
+    $("photoStatus").textContent = error;
+    toast(error, "error");
+    return;
+  }
+  $("photoStatus").textContent = `${file.name} · ${sizeLabel(file.size)}. Upload this photo to save it.`;
+  setPhotoPreview(URL.createObjectURL(file));
+});
+
+$("uploadPhotoBtn").addEventListener("click", uploadPhoto);
+
+function appendStudentMeta(form) {
+  form.append("student_name_form", $("full_name").value.trim());
+  form.append("college_name_form", $("college_name").value.trim());
+  form.append("course_form", $("course").value.trim());
+  form.append("year_semester_form", $("year_semester").value.trim());
+  form.append("roll_number_form", $("roll_number").value.trim());
+  form.append("enrollment_number_form", $("enrollment_number").value.trim());
+}
+
+async function uploadPhoto() {
+  const file = $("photoFile").files[0];
+  const error = validateFile(file, "photo");
+  if (error) {
+    toast(error, "error");
+    return;
+  }
+
+  const button = $("uploadPhotoBtn");
+  setBusy(button, true, "Uploading…");
+  try {
+    const form = new FormData();
+    form.append("file", file);
+    appendStudentMeta(form);
+
+    const result = unwrap(await api("/api/portal/upload-photo", { method: "POST", body: form }));
+    const url = safeUrl(result.photo_url || result.image_url || result.file_url);
+    if (!url) throw new Error("Upload succeeded without a valid photo URL.");
+
+    state.photoUrl = url;
+    setPhotoPreview(url);
+    $("photoStatus").textContent = "Photo uploaded successfully.";
+    $("photoFile").value = "";
+    saveDraft();
+    toast("Profile photo uploaded successfully.", "success");
+  } catch (error) {
+    $("photoStatus").textContent = error.message;
+    toast(error.message, "error");
+  } finally {
+    setBusy(button, false);
+  }
+}
+
+// ---------- Document uploads ----------
+const docConfig = {
+  receipt: {
+    input: "receiptFile",
+    name: "receiptFileName",
+    status: "receiptStatus",
+    choose: "chooseReceiptBtn",
+    upload: "uploadReceiptBtn",
+    type: "fee_receipt",
+    validation: "receipt",
+    label: "Fee receipt"
+  },
+  result: {
+    input: "resultFile",
+    name: "resultFileName",
+    status: "resultStatus",
+    choose: "chooseResultBtn",
+    upload: "uploadResultBtn",
+    type: "result_pdf",
+    validation: "result",
+    label: "Result PDF"
+  }
+};
+
+for (const [kind, config] of Object.entries(docConfig)) {
+  $(config.choose).addEventListener("click", () => $(config.input).click());
+
+  $(config.input).addEventListener("change", () => {
+    const file = $(config.input).files[0];
+    state.uploaded[config.type] = null;
+    updateProgress();
+
+    if (!file) {
+      $(config.name).textContent = "No file selected";
+      setDocStatus(config.status, "No file uploaded yet.");
+      return;
+    }
+
+    const error = validateFile(file, config.validation);
+    if (error) {
+      $(config.input).value = "";
+      $(config.name).textContent = "No file selected";
+      setDocStatus(config.status, error, "error");
+      toast(error, "error");
+      return;
+    }
+    $(config.name).textContent = `${file.name} · ${sizeLabel(file.size)}`;
+    setDocStatus(config.status, "File selected. Press the upload button.", "pending");
+  });
+
+  $(config.upload).addEventListener("click", () => uploadDocument(kind));
+}
+
+async function uploadDocument(kind) {
+  const config = docConfig[kind];
+  const file = $(config.input).files[0];
+  const error = validateFile(file, config.validation);
+
+  if (error) {
+    setDocStatus(config.status, error, "error");
+    toast(error, "error");
+    return;
+  }
+  if (kind === "result" && !$("result_year_semester").value.trim()) {
+    $("result_year_semester").focus();
+    toast("Select the result year or semester before uploading the result.", "error");
+    return;
+  }
+
+  const button = $(config.upload);
+  setBusy(button, true, "Uploading…");
+  setDocStatus(config.status, "Uploading to secure document storage…", "pending");
+
+  try {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("document_type", config.type);
+    appendStudentMeta(form);
+
+    const result = unwrap(await api("/api/portal/upload-document", { method: "POST", body: form }));
+    if (result.success === false) throw new Error(result.message || "The document upload failed.");
+
+    const url = safeUrl(result.file_url || result.document_url || result.url);
+    if (!url) throw new Error("The backend did not return a valid document URL.");
+
+    state.uploaded[config.type] = {
+      url,
+      file_name: result.file_name || file.name,
+      document_type: config.type
+    };
+    setDocStatus(config.status, `Uploaded successfully: ${state.uploaded[config.type].file_name}`, "success");
+    toast(`${config.label} uploaded successfully.`, "success");
+    updateProgress();
+  } catch (error) {
+    state.uploaded[config.type] = null;
+    setDocStatus(config.status, error.message, "error");
+    toast(error.message, "error");
+    updateProgress();
+  } finally {
+    setBusy(button, false);
+  }
+}
+
+function onFormFieldEvent(e) {
+  if (e.target.id === "result_year_semester" && state.uploaded.result_pdf) {
+    state.uploaded.result_pdf = null;
+    setDocStatus("resultStatus", "Result details changed. Upload the result again.", "pending");
+    updateProgress();
+  }
+  saveDraft();
+}
+$("studentForm").addEventListener("input", onFormFieldEvent);
+$("studentForm").addEventListener("change", onFormFieldEvent);
+
+function restoreDocumentUrl(type, url, filename) {
+  const safe = safeUrl(url);
+  if (!safe) return;
+  state.uploaded[type] = {
+    url: safe,
+    file_name: filename || "Previously uploaded document",
+    document_type: type
+  };
+
+  if (type === "fee_receipt") {
+    setDocStatus("receiptStatus", "Previously uploaded receipt is attached.", "success");
+    $("receiptFileName").textContent = filename || "Previously uploaded receipt";
+  } else {
+    setDocStatus("resultStatus", "Previously uploaded result is attached.", "success");
+    $("resultFileName").textContent = filename || "Previously uploaded result";
+  }
+  updateProgress();
+}
+
+function updateProgress() {
+  const count = [state.uploaded.fee_receipt, state.uploaded.result_pdf].filter(Boolean).length;
+  const percent = Math.round((count / 2) * 100);
+  $("documentCount").textContent = `${count} of 2 uploaded`;
+  $("progressText").textContent = `${percent}%`;
+  $("progressBar").style.width = `${percent}%`;
+}
+
+// ---------- Submit application (Connected to /api/v2/registration/...) ----------
+$("studentForm").addEventListener("submit", submitApplication);
+
+async function submitApplication(event) {
+  event.preventDefault();
+  clearAlert();
+  if (state.busy) return;
+  if (!$("studentForm").reportValidity()) return;
+
+  const isNewRegistration = !state.linkedStudent && !state.pendingRequest;
+  const studentData = collectStudentData();
+
+  if (isNewRegistration) {
+    if (!state.photoUrl) {
+      showAlert("Please upload your profile photograph before submitting.");
+      $("photoStatus").scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    if (!state.uploaded.fee_receipt?.url) {
+      showAlert("Please upload the fee receipt before submitting.");
+      $("receiptCard").scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    if (!state.uploaded.result_pdf?.url) {
+      showAlert("Please upload the result PDF before submitting.");
+      $("resultCard").scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    if (!$("result_year_semester").value.trim()) {
+      showAlert("Please select the result year or semester.");
+      $("result_year_semester").focus();
+      return;
+    }
+  }
+
+  if (state.uploaded.fee_receipt?.url) studentData.fee_receipt_url = state.uploaded.fee_receipt.url;
+  if (state.uploaded.result_pdf?.url) studentData.result_document_url = state.uploaded.result_pdf.url;
+
+  const resultYearSemester = $("result_year_semester").value.trim();
+  if (resultYearSemester) studentData.result_year_semester = resultYearSemester;
+
+  if (state.pendingRequest?.student_data) {
+    const previous = state.pendingRequest.student_data;
+    if (!studentData.fee_receipt_url && previous.fee_receipt_url) studentData.fee_receipt_url = previous.fee_receipt_url;
+    if (!studentData.result_document_url && previous.result_document_url) studentData.result_document_url = previous.result_document_url;
+    if (!studentData.result_year_semester && previous.result_year_semester) studentData.result_year_semester = previous.result_year_semester;
+  }
+
+  const payload = {
+    student_data: studentData,
+    result_year_semester: resultYearSemester,
+    fee_receipt_url: studentData.fee_receipt_url || "",
+    result_document_url: studentData.result_document_url || ""
+  };
+
+  let endpoint, method;
+  if (state.pendingRequest?._id) {
+    endpoint = `/api/v2/registration/apply/${encodeURIComponent(state.pendingRequest._id)}`;
+    method = "PUT";
+  } else if (state.linkedStudent) {
+    endpoint = "/api/v2/registration/profile-update";
+    method = "POST";
+  } else {
+    endpoint = "/api/v2/registration/apply";
+    method = "POST";
+  }
+
+  state.busy = true;
+  setBusy($("submitBtn"), true, "Submitting…");
+
+  try {
+    const result = unwrap(await api(endpoint, { method, body: payload }));
+    if (result.success === false) throw new Error(result.message || "Submission failed.");
+
+    localStorage.removeItem(DRAFT_KEY);
+    const message = result.message || "Submitted successfully for admin approval.";
+    showAlert(message, "success");
+    toast(message, "success");
+    await loadPortalData();
+  } catch (error) {
+    showAlert(error.message || "Could not submit your request.");
+  } finally {
+    state.busy = false;
+    setBusy($("submitBtn"), false);
+  }
+}
+
+// ---------- Request list ----------
+function formatStatus(value) {
+  return String(value || "pending")
+    .replace(/[_-]+/g, " ")
+    .replace(/\b\w/g, c => c.toUpperCase());
+}
+
+function formatDate(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? String(value || "")
+    : date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
+
+function renderRequests(requests) {
+  const container = $("requestList");
+  container.replaceChildren();
+
+  if (!Array.isArray(requests) || !requests.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    const icon = document.createElement("i");
+    icon.className = "fa-regular fa-folder-open";
+    empty.append(icon, document.createTextNode("No requests found yet."));
+    container.append(empty);
+    return;
+  }
+
+  for (const request of requests.slice(0, 5)) {
+    const item = document.createElement("div");
+    item.className = "request-item";
+
+    const head = document.createElement("div");
+    head.className = "request-head";
+    const title = document.createElement("strong");
+    title.textContent =
+      request.request_type === "profile" ? "Profile Update" : "Registration Application";
+
+    const statusText = String(request.status || "pending").toLowerCase();
+    const pill = document.createElement("span");
+    pill.className = `pill ${/^(pending|approved|rejected|active|draft)$/.test(statusText) ? statusText : ""}`;
+    pill.textContent = formatStatus(statusText);
+    head.append(title, pill);
+    item.append(head);
+
+    const date = document.createElement("p");
+    date.textContent = request.created_at
+      ? `Submitted: ${formatDate(request.created_at)}`
+      : "Request recorded";
+    item.append(date);
+
+    if (request.generated_reg_no) {
+      const regP = document.createElement("p");
+      regP.textContent = `Assigned ID: ${request.generated_reg_no}`;
+      item.append(regP);
+    }
+
+    if (request.admin_note || request.rejection_reason) {
+      const note = document.createElement("p");
+      note.textContent = `Note: ${request.rejection_reason || request.admin_note}`;
+      item.append(note);
+    }
+    container.append(item);
+  }
+}
+
+// ---------- Load server data (/api/v2/registration/me) ----------
+async function loadPortalData() {
+  const me = unwrap(await api("/api/v2/registration/me", { method: "GET" }));
+  state.me = me;
+
+  // Support both new keys (intern_profile, latest_application, applications) & fallback keys
+  const student = me.intern_profile || me.student || null;
+  const latest = me.latest_application || me.latest_request || null;
+  const requests = Array.isArray(me.applications)
+    ? me.applications
+    : Array.isArray(me.requests)
+    ? me.requests
+    : [];
+
+  state.linkedStudent = Boolean(me.is_approved || (student && student._id));
+  state.pendingRequest =
+    latest && ["pending", "rejected"].includes(String(latest.status || "").toLowerCase())
+      ? latest
+      : null;
+
+  // Merge approved student profile with pending edits if any
+  const baseData = normalizeProfileObject(student || {});
+  const pendingData = normalizeProfileObject(state.pendingRequest?.student_data || {});
+  const data = { ...baseData };
+  for (const [k, v] of Object.entries(pendingData)) {
+    if (v) data[k] = v;
+  }
+
+  const displayName = data.full_name || me.mobile_number || "Student";
+  $("headerUser").textContent = displayName;
+  $("welcomeTitle").textContent = `Welcome, ${displayName}`;
+  $("mobile_number").value = me.mobile_number || data.mobile_number || "";
+  if (me.email && !data.email) data.email = me.email;
+
+  if (data.registration_number) {
+    $("regNumberText").textContent = `Registration ID: ${data.registration_number}`;
+    $("regNumberBadge").classList.remove("hidden");
+  } else {
+    $("regNumberBadge").classList.add("hidden");
+  }
+
+  if (state.linkedStudent) {
+    $("heroSubtitle").textContent =
+      "Your internship registration is approved. You can review your official details or request profile updates below.";
+  }
+
+  populateFields(data);
+
+  const resultSemester = data.result_year_semester || "";
+  if (resultSemester) setFieldValue($("result_year_semester"), resultSemester);
+
+  if (data.fee_receipt_url) {
+    restoreDocumentUrl("fee_receipt", data.fee_receipt_url, "Previously uploaded fee receipt");
+  }
+  if (data.result_document_url) {
+    restoreDocumentUrl("result_pdf", data.result_document_url, "Previously uploaded result PDF");
+  }
+
+  const status = latest
+    ? formatStatus(latest.status)
+    : state.linkedStudent
+    ? "Approved"
+    : "Not submitted";
+
+  $("applicationStatus").textContent = status;
+  $("sideStatusTitle").textContent = status;
+
+  $("sideStatusDescription").textContent = latest
+    ? latest.rejection_reason ||
+      latest.admin_note ||
+      "Your request is recorded. Check this portal for status updates."
+    : state.linkedStudent
+    ? "Your approved student profile is synced and active."
+    : "Complete the required fields and upload your documents before submitting.";
+
+  $("accountStatus").textContent = state.linkedStudent ? "Approved & Active" : "Active";
+  renderRequests(requests);
+  setFormMode();
+  updateProgress();
+}
+
+// ---------- Logout / init ----------
+$("logoutBtn").addEventListener("click", () => {
+  clearToken();
+  window.location.replace(LOGIN_PAGE);
+});
+
+async function init() {
+  if (!token()) {
+    window.location.replace(LOGIN_PAGE);
+    return;
+  }
+
+  try {
+    await initDropdowns();
+    await loadPortalData();
+    if (!state.linkedStudent && !state.pendingRequest) loadDraft();
+    setFormMode();
+    updateProgress();
+    showLoading(false);
+  } catch (error) {
+    showLoading(false);
+    showAlert(
+      `${error.message || "Could not load your account."} Please reload the page or sign in again.`,
+      "error"
+    );
+    toast(error.message || "Could not load your account.", "error");
+  }
+}
+
+init();
+</script>
+</body>
+</html>

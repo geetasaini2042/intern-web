@@ -49,7 +49,7 @@ import LogbookAdmin from "./pages/admin/LogbookAdmin";
 import CertificatesAdmin from "./pages/admin/CertificatesAdmin";
 import AnnouncementsAdmin from "./pages/admin/AnnouncementsAdmin";
 import AdminSettings from "./pages/admin/AdminSettings";
-import ImportLegacyStudents from "./pages/admin/ImportLegacyStudents";
+import AdminAccountApprovals from "./pages/admin/AdminAccountApprovals";
 import UpdateImportedStudents from "./pages/admin/UpdateImportedStudents";
 import Mentors from "./pages/admin/Mentors";
 import AdminPayments from "./pages/admin/AdminPayments";
@@ -94,8 +94,8 @@ const navigation = [
         icon: ClipboardList
       },
       {
-        label: "Import Students",
-        path: "import-students",
+        label: "New Students",
+        path: "add-students",
         icon: UserPlus
       }, 
       {
@@ -448,7 +448,7 @@ export default function AdminPanel() {
         <Route path="batches" element={<Batches />} />
 
         <Route path="tasks" element={<TasksAdmin />} />
-        <Route path="import-students" element={<ImportLegacyStudents />} />
+        <Route path="import-students" element={<AdminAccountApprovals />} />
         <Route path="update-students" element={<UpdateImportedStudents />} />
         <Route path="mentors" element={<Mentors />} />
         <Route path="learn" element={<LearnAdmin />} />
