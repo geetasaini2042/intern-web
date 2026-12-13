@@ -22,9 +22,10 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{
 .brand-name{font:800 14px "Manrope",sans-serif}.brand-sub{color:#c6d5e4;font-size:11px}
 .top-actions{display:flex;align-items:center;gap:12px}
 #headerUser{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:41px;padding:10px 15px;border:1px solid transparent;border-radius:10px;font-size:12px;font-weight:700;text-decoration:none;transition:.15s}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:41px;padding:10px 15px;border:1px solid transparent;border-radius:10px;font-size:12px;font-weight:700;text-decoration:none;transition:.15s}
 .btn-primary{color:#fff;background:var(--blue)}.btn-primary:hover{background:var(--blue-dark)}
 .btn-secondary{color:#334155;background:#fff;border-color:#dbe3ed}.btn-secondary:hover{background:#f8fafc}
+.btn-view{color:#0f766e;background:#f0fdfa;border-color:#99f6e4}.btn-view:hover{background:#ccfbf1}
 .btn-small{min-height:35px;padding:8px 11px;font-size:11px}.btn-block{width:100%}
 .logout{color:#fff;background:transparent;border-color:#526a80}.logout:hover{background:rgba(255,255,255,.08)}
 .page{width:min(1180px,calc(100% - 32px));margin:25px auto 45px}
@@ -77,6 +78,22 @@ h1{margin:10px 0 8px;font:800 clamp(25px,4vw,34px)/1.2 "Manrope",sans-serif}
 .result-detail{margin:0 16px 14px;padding:14px;border-radius:11px;background:#f8fafc;border:1px solid #edf1f6}
 .inline-note{margin-top:14px;padding:12px 14px;color:#52647a;background:#f8fafc;border-radius:10px;font-size:11px}
 .inline-note i{color:var(--blue);margin-right:6px}
+
+/* Review Status & Requested Changes Summary Card */
+.review-summary{padding:20px 22px;border:1px solid #fde68a;border-radius:17px;background:#fffbeb;box-shadow:var(--shadow)}
+.review-summary.rejected{border-color:#fecaca;background:#fef2f2}
+.review-summary-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}
+.review-summary-title{display:flex;align-items:center;gap:9px;font:800 15px "Manrope",sans-serif;color:#92400e}
+.review-summary.rejected .review-summary-title{color:#991b1b}
+.review-summary-desc{margin:0;font-size:12px;color:#78350f;line-height:1.6}
+.review-summary.rejected .review-summary-desc{color:#7f1d1d}
+.diff-list{margin-top:14px;display:grid;gap:8px}
+.diff-item{padding:10px 12px;border-radius:10px;background:#fff;border:1px solid #f3e8d2;font-size:12px}
+.diff-label{font-weight:700;color:#334155;display:block;margin-bottom:4px}
+.diff-vals{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:11px}
+.diff-old{padding:2px 7px;border-radius:6px;background:#fee2e2;color:#991b1b;text-decoration:line-through}
+.diff-new{padding:2px 7px;border-radius:6px;background:#dcfce7;color:#166534;font-weight:700}
+
 .final-submit{padding:22px;border:1px solid #d7e3f3;border-radius:17px;background:#fff;box-shadow:var(--shadow)}
 .final-submit h2{margin:0 0 6px;font:800 17px "Manrope",sans-serif}
 .final-submit p{margin:0 0 16px;color:var(--muted);font-size:12px}
@@ -176,6 +193,7 @@ footer{padding:25px 10px;text-align:center;color:#718096;font-size:11px}footer s
               <div class="photo-actions">
                 <button class="btn btn-secondary btn-small" type="button" id="choosePhotoBtn"><i class="fa-regular fa-image"></i> Choose photo</button>
                 <button class="btn btn-primary btn-small" type="button" id="uploadPhotoBtn"><i class="fa-solid fa-cloud-arrow-up"></i> Upload photo</button>
+                <a class="btn btn-view btn-small hidden" id="viewPhotoBtn" target="_blank" rel="noopener noreferrer"><i class="fa-regular fa-eye"></i> View photo</a>
               </div>
               <div class="photo-state" id="photoStatus" role="status">No photo uploaded yet.</div>
             </div>
@@ -237,8 +255,9 @@ footer{padding:25px 10px;text-align:center;color:#718096;font-size:11px}footer s
               <input id="enrollment_number" name="enrollment_number" required maxlength="100" placeholder="Enter enrollment number">
             </div>
             <div class="field">
-              <label for="domain">Internship / Study domain <span class="req">*</span></label>
-              <select id="domain" name="domain" required data-ph="e.g. Web Development"><option value="">Select domain</option></select>
+              <label for="domain">Internship Program / Domain <span class="req">*</span></label>
+              <select id="domain" name="domain" required data-ph="Select Internship Program"><option value="">Select internship program</option></select>
+              <span class="hint">Programs are loaded directly from Singodiya Technologies active catalog.</span>
             </div>
           </div>
           <div class="alert" id="formAlert" role="alert"></div>
@@ -249,7 +268,7 @@ footer{padding:25px 10px;text-align:center;color:#718096;font-size:11px}footer s
         <div class="panel-head">
           <div>
             <h2>Supporting Documents</h2>
-            <p id="docsSubtitle">Upload each file separately. Wait for the upload confirmation.</p>
+            <p id="docsSubtitle">Upload each file separately. Previously uploaded files remain saved and viewable.</p>
           </div>
         </div>
         <div class="panel-body">
@@ -266,6 +285,7 @@ footer{padding:25px 10px;text-align:center;color:#718096;font-size:11px}footer s
               <div class="document-actions">
                 <input class="file-input" type="file" id="receiptFile" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp">
                 <span class="file-name" id="receiptFileName">No file selected</span>
+                <a class="btn btn-view btn-small hidden" id="viewReceiptBtn" target="_blank" rel="noopener noreferrer"><i class="fa-regular fa-eye"></i> View File</a>
                 <button class="btn btn-secondary btn-small" type="button" id="chooseReceiptBtn"><i class="fa-solid fa-folder-open"></i> Choose file</button>
                 <button class="btn btn-primary btn-small" type="button" id="uploadReceiptBtn"><i class="fa-solid fa-cloud-arrow-up"></i> Upload receipt</button>
               </div>
@@ -283,27 +303,43 @@ footer{padding:25px 10px;text-align:center;color:#718096;font-size:11px}footer s
                 <div class="field">
                   <label for="result_year_semester">Result year / semester <span class="req" id="resultSemReqStar">*</span></label>
                   <select id="result_year_semester" required data-ph="e.g. 2025–26, Semester I"><option value="">Select result year / semester</option></select>
-                  <span class="hint">This value is sent as result_year_semester to the backend.</span>
+                  <span class="hint">Academic year or semester of the uploaded marksheet.</span>
                 </div>
               </div>
               <div class="document-status" id="resultStatus" role="status"><i class="fa-regular fa-circle"></i><span>No file uploaded yet.</span></div>
               <div class="document-actions">
                 <input class="file-input" type="file" id="resultFile" accept=".pdf,application/pdf">
                 <span class="file-name" id="resultFileName">No file selected</span>
+                <a class="btn btn-view btn-small hidden" id="viewResultBtn" target="_blank" rel="noopener noreferrer"><i class="fa-regular fa-eye"></i> View File</a>
                 <button class="btn btn-secondary btn-small" type="button" id="chooseResultBtn"><i class="fa-solid fa-folder-open"></i> Choose file</button>
                 <button class="btn btn-primary btn-small" type="button" id="uploadResultBtn"><i class="fa-solid fa-cloud-arrow-up"></i> Upload result</button>
               </div>
             </article>
           </div>
-          <div class="inline-note"><i class="fa-solid fa-circle-info"></i>Files up to 10 MB are supported. If you select a different file after uploading, upload that new file again before submitting.</div>
+          <div class="inline-note"><i class="fa-solid fa-circle-info"></i>Files up to 10 MB are supported. Your previously uploaded documents stay attached unless you upload a new file to replace them.</div>
         </div>
+      </section>
+
+      <!-- UNDER REVIEW / REQUESTED CHANGES SUMMARY BOX -->
+      <section class="review-summary hidden" id="reviewSummaryCard" aria-live="polite">
+        <div class="review-summary-head">
+          <div class="review-summary-title" id="reviewSummaryTitle">
+            <i class="fa-solid fa-clock"></i>
+            <span>Request Under Review</span>
+          </div>
+          <span class="pill pending" id="reviewSummaryPill">Pending</span>
+        </div>
+        <p class="review-summary-desc" id="reviewSummaryDesc">
+          Your request has been submitted and is currently under administrative review. You will be notified via email once it is reviewed.
+        </p>
+        <div class="diff-list hidden" id="reviewDiffList"></div>
       </section>
 
       <section class="final-submit" id="finalSubmitArea">
         <h2 id="submitAreaTitle">Review and submit</h2>
         <p id="submitAreaDesc">Confirm that your information is correct and both required documents show “Uploaded successfully”. Your application will then be sent for administrative review.</p>
         <button class="btn btn-primary submit-btn" id="submitBtn" type="submit"><i class="fa-solid fa-paper-plane"></i> <span id="submitBtnText">Submit application</span></button>
-        <div class="submit-note"><i class="fa-solid fa-lock"></i><span>Your application is submitted securely. Official registration details are managed by the administration.</span></div>
+        <div class="submit-note"><i class="fa-solid fa-lock"></i><span>Your application is submitted securely. Once reviewed by the administration, an update will be sent to your registered email.</span></div>
       </section>
     </form>
 
@@ -325,12 +361,12 @@ footer{padding:25px 10px;text-align:center;color:#718096;font-size:11px}footer s
         <div class="status-box" style="margin-bottom:10px"><i class="fa-regular fa-pen-to-square"></i><div><strong>1. Complete your details</strong><p>Provide accurate personal and academic information.</p></div></div>
         <div class="status-box" style="margin-bottom:10px"><i class="fa-solid fa-cloud-arrow-up"></i><div><strong>2. Upload documents</strong><p>Upload the receipt and result PDF.</p></div></div>
         <div class="status-box" style="margin-bottom:10px"><i class="fa-regular fa-clipboard"></i><div><strong>3. Administrative review</strong><p>Your application will be reviewed by the administration.</p></div></div>
-        <div class="status-box"><i class="fa-solid fa-check"></i><div><strong>4. Check your status</strong><p>Review the latest request status in this portal.</p></div></div>
+        <div class="status-box"><i class="fa-solid fa-envelope-circle-check"></i><div><strong>4. Email notification</strong><p>You will be notified via email once approved or if corrections are needed.</p></div></div>
       </section>
 
       <section class="panel side-card">
         <h3 class="side-title">Your recent requests</h3>
-        <div class="request-list" id="requestList"><div class="empty"><i class="fa-regular fa-folder-open"></i>No requests found yet.</div></div>
+        <div class="request-list" id="requestList"><div class="empty"><i class="fa-regular fa-folder-open"></i>No pending requests right now.</div></div>
       </section>
 
       <section class="panel side-card">
@@ -350,7 +386,7 @@ footer{padding:25px 10px;text-align:center;color:#718096;font-size:11px}footer s
 "use strict";
 
 const API_BASE = "https://internapi.singodiyatechnologies.tech";
-const LOGIN_PAGE = "/user-login";
+const LOGIN_PAGE = "/new/user-login";
 const TOKEN_KEY = "student_portal_token";
 const DRAFT_KEY = "student_portal_draft_v2";
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -372,11 +408,34 @@ const fieldNames = [
   "address"
 ];
 
+const FIELD_LABELS = {
+  full_name: "Full Name",
+  father_name: "Father's Name",
+  date_of_birth: "Date of Birth",
+  gender: "Gender",
+  email: "Email Address",
+  mobile_number: "Mobile Number",
+  address: "Residential Address",
+  college_name: "College / Institution",
+  course: "Course / Programme",
+  year_semester: "Current Year / Semester",
+  roll_number: "Roll Number",
+  enrollment_number: "Enrollment Number",
+  program_id: "Program ID",
+  domain: "Internship Program / Domain",
+  photo_url: "Profile Photograph",
+  fee_receipt_url: "Fee Receipt Document",
+  result_document_url: "Result / Marksheet PDF",
+  result_year_semester: "Result Year / Semester"
+};
+
 const state = {
   me: null,
   linkedStudent: false,
   pendingRequest: null,
   photoUrl: "",
+  programsMap: {},
+  selectedProgramId: "",
   uploaded: { fee_receipt: null, result_pdf: null },
   busy: false
 };
@@ -535,31 +594,39 @@ function setDocStatus(id, message, type = "") {
 
 function setPhotoPreview(url) {
   const preview = $("photoPreview");
+  const viewBtn = $("viewPhotoBtn");
   preview.replaceChildren();
   const fallback = () => {
     preview.replaceChildren();
     const i = document.createElement("i");
     i.className = "fa-regular fa-user";
     preview.append(i);
+    viewBtn.classList.add("hidden");
+    viewBtn.removeAttribute("href");
   };
   if (!url) return fallback();
+
   const img = document.createElement("img");
   img.src = url;
   img.alt = "Student photograph";
   img.referrerPolicy = "no-referrer";
   img.onerror = fallback;
   preview.append(img);
+
+  if (url.startsWith("http")) {
+    viewBtn.href = url;
+    viewBtn.classList.remove("hidden");
+  }
 }
 
 // =====================================================
-// DROPDOWNS: options come from /details.json
+// DROPDOWNS: /details.json + Live Programs from Backend
 // =====================================================
 const DROPDOWNS = {
   gender: ["genders", "gender"],
   college_name: ["colleges", "college", "college_list", "college_names"],
   course: ["courses", "course", "course_list"],
   year_semester: ["year_semester", "year_semesters", "semesters", "years"],
-  domain: ["domains", "domain", "internship_domains"],
   result_year_semester: ["result_year_semester", "year_semester", "year_semesters", "semesters", "years"]
 };
 const SEARCH_MIN = 8;
@@ -623,11 +690,8 @@ async function initDropdowns() {
   let raw = {};
   try {
     const res = await fetch("/details.json", { cache: "no-store" });
-    if (!res.ok) throw new Error("bad status");
-    raw = await res.json();
-  } catch (_) {
-    // Fallback to text inputs if details.json is unavailable
-  }
+    if (res.ok) raw = await res.json();
+  } catch (_) {}
 
   for (const [id, keys] of Object.entries(DROPDOWNS)) {
     let list = [];
@@ -642,6 +706,33 @@ async function initDropdowns() {
     }
     buildDropdown(id, list);
   }
+
+  // Load active programs directly from `programs_collection`
+  let programNames = [];
+  try {
+    const progRes = await fetch(`${API_BASE}/api/v2/registration/programs`, { cache: "no-store" });
+    if (progRes.ok) {
+      const progJson = await progRes.json();
+      const progs = Array.isArray(progJson?.programs) ? progJson.programs : [];
+      for (const p of progs) {
+        if (p.name) {
+          programNames.push(p.name);
+          state.programsMap[p.name] = p.id;
+        }
+      }
+    }
+  } catch (_) {}
+
+  if (!programNames.length && raw) {
+    for (const k of ["domains", "domain", "internship_domains"]) {
+      if (raw[k]) {
+        programNames = toList(raw[k]);
+        if (programNames.length) break;
+      }
+    }
+  }
+
+  buildDropdown("domain", programNames);
 }
 
 function setFieldValue(el, value) {
@@ -654,31 +745,8 @@ function setFieldValue(el, value) {
 }
 
 // =====================================================
-// NORMALIZE DATA FROM BOTH `intern_profile` & `student_data`
+// CONFIRMED SINGLE FIELDS COLLECT & POPULATE
 // =====================================================
-
-function normalizeProfileObject(raw = {}) {
-  return {
-    full_name: raw.full_name || raw.name || "",
-    father_name: raw.father_name || "",
-    date_of_birth: raw.date_of_birth || raw.dob || "",
-    gender: raw.gender || "",
-    email: raw.email || "",
-    mobile_number: raw.mobile_number || raw.phone || "",
-    address: raw.address || "",
-    college_name: raw.college_name || raw.college || "",
-    course: raw.course || "",
-    year_semester: raw.year_semester || raw.year || "",
-    roll_number: raw.roll_number || "",
-    enrollment_number: raw.enrollment_number || raw.enrollment || "",
-    domain: raw.domain || raw.internship_program || "",
-    photo_url: raw.photo_url || raw.profile_image || raw.profile_photo || "",
-    fee_receipt_url: raw.fee_receipt_url || "",
-    result_document_url: raw.result_document_url || "",
-    result_year_semester: raw.result_year_semester || "",
-    registration_number: raw.registration_number || raw.intern_id || ""
-  };
-}
 
 function collectStudentData() {
   const data = {};
@@ -686,24 +754,26 @@ function collectStudentData() {
     data[name] = $(name).value.trim();
   }
   data.mobile_number = $("mobile_number").value.trim();
+  const mappedProgId = state.programsMap[data.domain] || state.selectedProgramId || "";
+  if (mappedProgId) data.program_id = mappedProgId;
   if (state.photoUrl) data.photo_url = state.photoUrl;
   return data;
 }
 
-function populateFields(raw = {}) {
-  const data = normalizeProfileObject(raw);
+function populateFields(data = {}) {
   for (const name of fieldNames) {
     if (data[name] !== undefined && data[name] !== null && data[name] !== "") {
       setFieldValue($(name), data[name]);
     }
   }
+  if (data.program_id) state.selectedProgramId = data.program_id;
   if (data.mobile_number) $("mobile_number").value = String(data.mobile_number);
 
   const photoUrl = safeUrl(data.photo_url);
   if (photoUrl) {
     state.photoUrl = photoUrl;
     setPhotoPreview(photoUrl);
-    $("photoStatus").textContent = "Previously uploaded photo loaded.";
+    $("photoStatus").textContent = "Previously uploaded photo is active.";
   }
 }
 
@@ -748,22 +818,21 @@ function setFormMode() {
   $("formMode").textContent = modeText;
   $("formMode").className = pillClass;
 
-  // Profile update mode me supporting documents optional ho jate hain
   const resultSemEl = $("result_year_semester");
   if (isProfileUpdate) {
     $("receiptReqStar").classList.add("hidden");
     $("resultReqStar").classList.add("hidden");
     $("resultSemReqStar").classList.add("hidden");
     if (resultSemEl) resultSemEl.required = false;
-    $("docsSubtitle").textContent = "Optional for profile updates. Upload only if you want to attach new documents.";
+    $("docsSubtitle").textContent = "Your existing files are saved below. Click 'View File' to inspect or upload a new file to replace.";
     $("submitAreaTitle").textContent = "Request profile update";
-    $("submitAreaDesc").textContent = "Update your personal or academic details and submit them for administrative approval.";
+    $("submitAreaDesc").textContent = "Modify any detail above and submit. Only changed fields will be sent for administrative review.";
   } else {
     $("receiptReqStar").classList.remove("hidden");
     $("resultReqStar").classList.remove("hidden");
     $("resultSemReqStar").classList.remove("hidden");
     if (resultSemEl) resultSemEl.required = true;
-    $("docsSubtitle").textContent = "Upload each file separately. Wait for the upload confirmation.";
+    $("docsSubtitle").textContent = "Upload each file separately. Previously uploaded files remain saved and viewable.";
     $("submitAreaTitle").textContent = "Review and submit";
     $("submitAreaDesc").textContent = "Confirm that your information is correct and both required documents show “Uploaded successfully”.";
   }
@@ -773,6 +842,89 @@ function setFormMode() {
   const submitBtn = $("submitBtn");
   if (submitBtn && submitBtn.dataset.originalHtml) {
     submitBtn.dataset.originalHtml = `<i class="fa-solid fa-paper-plane"></i> <span id="submitBtnText">${btnText}</span>`;
+  }
+}
+
+// =====================================================
+// UNDER REVIEW & REQUESTED CHANGES SUMMARY BOX
+// =====================================================
+function renderReviewSummary(latestRequest) {
+  const card = $("reviewSummaryCard");
+  const titleEl = $("reviewSummaryTitle");
+  const pillEl = $("reviewSummaryPill");
+  const descEl = $("reviewSummaryDesc");
+  const diffListEl = $("reviewDiffList");
+
+  if (!latestRequest || !["pending", "processing", "rejected"].includes(String(latestRequest.status || "").toLowerCase())) {
+    card.classList.add("hidden");
+    diffListEl.replaceChildren();
+    diffListEl.classList.add("hidden");
+    return;
+  }
+
+  const status = String(latestRequest.status).toLowerCase();
+  const isRejected = status === "rejected";
+  const isProfile = latestRequest.request_type === "profile";
+
+  card.className = `review-summary${isRejected ? " rejected" : ""}`;
+  pillEl.className = `pill ${isRejected ? "rejected" : "pending"}`;
+  pillEl.textContent = isRejected ? "Rejected" : "Under Review";
+
+  const icon = document.createElement("i");
+  icon.className = isRejected ? "fa-solid fa-circle-exclamation" : "fa-solid fa-clock";
+  const titleSpan = document.createElement("span");
+  titleSpan.textContent = isRejected
+    ? (isProfile ? "Profile Update Rejected — Action Required" : "Registration Application Rejected — Action Required")
+    : (isProfile ? "Profile Update Request is Under Review" : "Registration Application is Under Review");
+  titleEl.replaceChildren(icon, titleSpan);
+
+  if (isRejected) {
+    descEl.textContent =
+      `Reason: ${latestRequest.rejection_reason || "Please review and correct your details."} ` +
+      `Update the form above and resubmit. Once reviewed again, you will be notified via email.`;
+  } else {
+    descEl.textContent = isProfile
+      ? "Your profile update request has been submitted and is currently under administrative review. You will be notified via email once approved."
+      : "Your registration application has been submitted and is currently under administrative review. You will be notified via email once approved.";
+  }
+
+  // Show requested field changes if available (especially for profile update requests)
+  diffListEl.replaceChildren();
+  const newData = latestRequest.student_data || {};
+  const oldData = latestRequest.old_data || {};
+  const keys = Object.keys(newData).filter(k => k !== "program_id");
+
+  if (isProfile && keys.length > 0) {
+    for (const key of keys) {
+      const item = document.createElement("div");
+      item.className = "diff-item";
+
+      const lbl = document.createElement("span");
+      lbl.className = "diff-label";
+      lbl.textContent = `Requested change in ${FIELD_LABELS[key] || key}:`;
+
+      const vals = document.createElement("div");
+      vals.className = "diff-vals";
+
+      const oldSpan = document.createElement("span");
+      oldSpan.className = "diff-old";
+      oldSpan.textContent = oldData[key] ? String(oldData[key]) : "Empty";
+
+      const arrow = document.createElement("i");
+      arrow.className = "fa-solid fa-arrow-right";
+      arrow.style.color = "#64748b";
+
+      const newSpan = document.createElement("span");
+      newSpan.className = "diff-new";
+      newSpan.textContent = key.endsWith("_url") ? "New File Uploaded" : String(newData[key]);
+
+      vals.append(oldSpan, arrow, newSpan);
+      item.append(lbl, vals);
+      diffListEl.append(item);
+    }
+    diffListEl.classList.remove("hidden");
+  } else {
+    diffListEl.classList.add("hidden");
   }
 }
 
@@ -789,7 +941,7 @@ $("photoFile").addEventListener("change", () => {
     toast(error, "error");
     return;
   }
-  $("photoStatus").textContent = `${file.name} · ${sizeLabel(file.size)}. Upload this photo to save it.`;
+  $("photoStatus").textContent = `${file.name} · ${sizeLabel(file.size)}. Click 'Upload photo' to save.`;
   setPhotoPreview(URL.createObjectURL(file));
 });
 
@@ -837,12 +989,13 @@ async function uploadPhoto() {
   }
 }
 
-// ---------- Document uploads ----------
+// ---------- Document uploads & View button handling ----------
 const docConfig = {
   receipt: {
     input: "receiptFile",
     name: "receiptFileName",
     status: "receiptStatus",
+    viewBtn: "viewReceiptBtn",
     choose: "chooseReceiptBtn",
     upload: "uploadReceiptBtn",
     type: "fee_receipt",
@@ -853,6 +1006,7 @@ const docConfig = {
     input: "resultFile",
     name: "resultFileName",
     status: "resultStatus",
+    viewBtn: "viewResultBtn",
     choose: "chooseResultBtn",
     upload: "uploadResultBtn",
     type: "result_pdf",
@@ -861,30 +1015,38 @@ const docConfig = {
   }
 };
 
+function setViewButton(viewBtnId, url) {
+  const btn = $(viewBtnId);
+  if (!btn) return;
+  const safe = safeUrl(url);
+  if (safe) {
+    btn.href = safe;
+    btn.classList.remove("hidden");
+  } else {
+    btn.removeAttribute("href");
+    btn.classList.add("hidden");
+  }
+}
+
 for (const [kind, config] of Object.entries(docConfig)) {
   $(config.choose).addEventListener("click", () => $(config.input).click());
 
   $(config.input).addEventListener("change", () => {
     const file = $(config.input).files[0];
-    state.uploaded[config.type] = null;
-    updateProgress();
-
     if (!file) {
-      $(config.name).textContent = "No file selected";
-      setDocStatus(config.status, "No file uploaded yet.");
+      $(config.name).textContent = state.uploaded[config.type]?.file_name || "No file selected";
       return;
     }
 
     const error = validateFile(file, config.validation);
     if (error) {
       $(config.input).value = "";
-      $(config.name).textContent = "No file selected";
       setDocStatus(config.status, error, "error");
       toast(error, "error");
       return;
     }
     $(config.name).textContent = `${file.name} · ${sizeLabel(file.size)}`;
-    setDocStatus(config.status, "File selected. Press the upload button.", "pending");
+    setDocStatus(config.status, "New file selected. Click upload to save.", "pending");
   });
 
   $(config.upload).addEventListener("click", () => uploadDocument(kind));
@@ -927,24 +1089,23 @@ async function uploadDocument(kind) {
       file_name: result.file_name || file.name,
       document_type: config.type
     };
+    $(config.input).value = "";
+    $(config.name).textContent = state.uploaded[config.type].file_name;
+    setViewButton(config.viewBtn, url);
     setDocStatus(config.status, `Uploaded successfully: ${state.uploaded[config.type].file_name}`, "success");
     toast(`${config.label} uploaded successfully.`, "success");
     updateProgress();
   } catch (error) {
-    state.uploaded[config.type] = null;
     setDocStatus(config.status, error.message, "error");
     toast(error.message, "error");
-    updateProgress();
   } finally {
     setBusy(button, false);
   }
 }
 
 function onFormFieldEvent(e) {
-  if (e.target.id === "result_year_semester" && state.uploaded.result_pdf) {
-    state.uploaded.result_pdf = null;
-    setDocStatus("resultStatus", "Result details changed. Upload the result again.", "pending");
-    updateProgress();
+  if (e.target.id === "domain") {
+    state.selectedProgramId = state.programsMap[e.target.value] || "";
   }
   saveDraft();
 }
@@ -956,16 +1117,18 @@ function restoreDocumentUrl(type, url, filename) {
   if (!safe) return;
   state.uploaded[type] = {
     url: safe,
-    file_name: filename || "Previously uploaded document",
+    file_name: filename || "Already uploaded document",
     document_type: type
   };
 
   if (type === "fee_receipt") {
-    setDocStatus("receiptStatus", "Previously uploaded receipt is attached.", "success");
-    $("receiptFileName").textContent = filename || "Previously uploaded receipt";
+    setDocStatus("receiptStatus", "Already uploaded — click 'View File' to inspect or upload new to replace.", "success");
+    $("receiptFileName").textContent = filename || "Fee Receipt (Uploaded)";
+    setViewButton("viewReceiptBtn", safe);
   } else {
-    setDocStatus("resultStatus", "Previously uploaded result is attached.", "success");
-    $("resultFileName").textContent = filename || "Previously uploaded result";
+    setDocStatus("resultStatus", "Already uploaded — click 'View File' to inspect or upload new to replace.", "success");
+    $("resultFileName").textContent = filename || "Result Marksheet (Uploaded)";
+    setViewButton("viewResultBtn", safe);
   }
   updateProgress();
 }
@@ -978,7 +1141,7 @@ function updateProgress() {
   $("progressBar").style.width = `${percent}%`;
 }
 
-// ---------- Submit application (Connected to /api/v2/registration/...) ----------
+// ---------- Submit application (/api/v2/registration/...) ----------
 $("studentForm").addEventListener("submit", submitApplication);
 
 async function submitApplication(event) {
@@ -1027,10 +1190,7 @@ async function submitApplication(event) {
   }
 
   const payload = {
-    student_data: studentData,
-    result_year_semester: resultYearSemester,
-    fee_receipt_url: studentData.fee_receipt_url || "",
-    result_document_url: studentData.result_document_url || ""
+    student_data: studentData
   };
 
   let endpoint, method;
@@ -1053,9 +1213,11 @@ async function submitApplication(event) {
     if (result.success === false) throw new Error(result.message || "Submission failed.");
 
     localStorage.removeItem(DRAFT_KEY);
-    const message = result.message || "Submitted successfully for admin approval.";
+    const message =
+      (result.message || "Request submitted successfully.") +
+      " It is now under review, and you will be notified via email once processed.";
     showAlert(message, "success");
-    toast(message, "success");
+    toast("Submitted! You will be notified via email after review.", "success");
     await loadPortalData();
   } catch (error) {
     showAlert(error.message || "Could not submit your request.");
@@ -1088,7 +1250,7 @@ function renderRequests(requests) {
     empty.className = "empty";
     const icon = document.createElement("i");
     icon.className = "fa-regular fa-folder-open";
-    empty.append(icon, document.createTextNode("No requests found yet."));
+    empty.append(icon, document.createTextNode("No pending requests right now."));
     container.append(empty);
     return;
   }
@@ -1106,20 +1268,25 @@ function renderRequests(requests) {
     const statusText = String(request.status || "pending").toLowerCase();
     const pill = document.createElement("span");
     pill.className = `pill ${/^(pending|approved|rejected|active|draft)$/.test(statusText) ? statusText : ""}`;
-    pill.textContent = formatStatus(statusText);
+    pill.textContent = statusText === "pending" ? "Under Review" : formatStatus(statusText);
     head.append(title, pill);
     item.append(head);
 
     const date = document.createElement("p");
     date.textContent = request.created_at
       ? `Submitted: ${formatDate(request.created_at)}`
-      : "Request recorded";
+      : "Under review — email will be sent";
     item.append(date);
 
-    if (request.generated_reg_no) {
-      const regP = document.createElement("p");
-      regP.textContent = `Assigned ID: ${request.generated_reg_no}`;
-      item.append(regP);
+    if (request.request_type === "profile" && request.student_data) {
+      const changedLabels = Object.keys(request.student_data)
+        .filter(k => k !== "program_id")
+        .map(k => FIELD_LABELS[k] || k);
+      if (changedLabels.length) {
+        const ch = document.createElement("p");
+        ch.textContent = `Changes: ${changedLabels.join(", ")}`;
+        item.append(ch);
+      }
     }
 
     if (request.admin_note || request.rejection_reason) {
@@ -1136,25 +1303,19 @@ async function loadPortalData() {
   const me = unwrap(await api("/api/v2/registration/me", { method: "GET" }));
   state.me = me;
 
-  // Support both new keys (intern_profile, latest_application, applications) & fallback keys
-  const student = me.intern_profile || me.student || null;
-  const latest = me.latest_application || me.latest_request || null;
-  const requests = Array.isArray(me.applications)
-    ? me.applications
-    : Array.isArray(me.requests)
-    ? me.requests
-    : [];
+  const student = me.intern_profile || null;
+  const latest = me.latest_application || null;
+  const requests = Array.isArray(me.applications) ? me.applications : [];
 
   state.linkedStudent = Boolean(me.is_approved || (student && student._id));
   state.pendingRequest =
-    latest && ["pending", "rejected"].includes(String(latest.status || "").toLowerCase())
+    latest && ["pending", "processing", "rejected"].includes(String(latest.status || "").toLowerCase())
       ? latest
       : null;
 
-  // Merge approved student profile with pending edits if any
-  const baseData = normalizeProfileObject(student || {});
-  const pendingData = normalizeProfileObject(state.pendingRequest?.student_data || {});
-  const data = { ...baseData };
+  // Main interns_collection se data base rakhein, aur pending edits ko upar merge karein
+  const data = { ...(student || {}) };
+  const pendingData = state.pendingRequest?.student_data || {};
   for (const [k, v] of Object.entries(pendingData)) {
     if (v) data[k] = v;
   }
@@ -1174,7 +1335,7 @@ async function loadPortalData() {
 
   if (state.linkedStudent) {
     $("heroSubtitle").textContent =
-      "Your internship registration is approved. You can review your official details or request profile updates below.";
+      "Your internship registration is approved. Review your official details or modify any field below to request an update.";
   }
 
   populateFields(data);
@@ -1183,30 +1344,31 @@ async function loadPortalData() {
   if (resultSemester) setFieldValue($("result_year_semester"), resultSemester);
 
   if (data.fee_receipt_url) {
-    restoreDocumentUrl("fee_receipt", data.fee_receipt_url, "Previously uploaded fee receipt");
+    restoreDocumentUrl("fee_receipt", data.fee_receipt_url, "Fee Receipt (Uploaded)");
   }
   if (data.result_document_url) {
-    restoreDocumentUrl("result_pdf", data.result_document_url, "Previously uploaded result PDF");
+    restoreDocumentUrl("result_pdf", data.result_document_url, "Result Marksheet (Uploaded)");
   }
 
-  const status = latest
-    ? formatStatus(latest.status)
+  const statusText = latest
+    ? (String(latest.status).toLowerCase() === "pending" ? "Under Review" : formatStatus(latest.status))
     : state.linkedStudent
     ? "Approved"
     : "Not submitted";
 
-  $("applicationStatus").textContent = status;
-  $("sideStatusTitle").textContent = status;
+  $("applicationStatus").textContent = statusText;
+  $("sideStatusTitle").textContent = statusText;
 
   $("sideStatusDescription").textContent = latest
     ? latest.rejection_reason ||
       latest.admin_note ||
-      "Your request is recorded. Check this portal for status updates."
+      "Your request is under review. You will be notified via email once processed."
     : state.linkedStudent
     ? "Your approved student profile is synced and active."
     : "Complete the required fields and upload your documents before submitting.";
 
   $("accountStatus").textContent = state.linkedStudent ? "Approved & Active" : "Active";
+  renderReviewSummary(latest);
   renderRequests(requests);
   setFormMode();
   updateProgress();
