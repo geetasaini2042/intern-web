@@ -95,7 +95,7 @@ const navigation = [
       },
       {
         label: "New Students",
-        path: "add-students",
+        path: "new-students",
         icon: UserPlus
       }, 
       {
