@@ -179,7 +179,7 @@ const pageTitles = {
   programs: "Internship Programs",
   batches: "Batch Management",
   tasks: "Task Management",
-  "import-students": "Import Students",
+  "new-students" : "New Students",
   learn: "Learn Programs",
   projects: "Project Management",
   approvals: "Submission Approvals",
@@ -448,7 +448,7 @@ export default function AdminPanel() {
         <Route path="batches" element={<Batches />} />
 
         <Route path="tasks" element={<TasksAdmin />} />
-        <Route path="import-students" element={<AdminAccountApprovals />} />
+        <Route path="new-students" element={<AdminAccountApprovals />} />
         <Route path="update-students" element={<UpdateImportedStudents />} />
         <Route path="mentors" element={<Mentors />} />
         <Route path="learn" element={<LearnAdmin />} />
