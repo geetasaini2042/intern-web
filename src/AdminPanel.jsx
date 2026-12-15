@@ -97,7 +97,7 @@ const navigation = [
         label: "New Students",
         path: "new-students",
         icon: UserPlus
-      }, 
+      },
       {
         label: "Update Students",
         path: "update-students",
@@ -143,12 +143,12 @@ const navigation = [
         label: "Certificates",
         path: "certificates",
         icon: Award
-      }, 
+      },
       {
         label: "Payments",
         path: "payments",
         icon: CreditCard
-      }, 
+      }
     ]
   },
   {
@@ -179,14 +179,16 @@ const pageTitles = {
   programs: "Internship Programs",
   batches: "Batch Management",
   tasks: "Task Management",
-  "new-students" : "New Students",
+  "new-students": "New Students",
+  "update-students": "Update Students",
+  mentors: "Mentors Management",
   learn: "Learn Programs",
   projects: "Project Management",
   approvals: "Submission Approvals",
   attendance: "Attendance Management",
   logbook: "Logbook Management",
   certificates: "Certificates",
-  payments : "Payments Management",
+  payments: "Payments Management",
   announcements: "Announcements",
   settings: "Admin Settings"
 };
@@ -278,11 +280,12 @@ function AdminSidebar({ open, setOpen }) {
               <div className="space-y-1">
                 {group.items.map((item) => {
                   const Icon = item.icon;
+                  const targetPath = item.path ? `/admin/${item.path}` : "/admin";
 
                   return (
                     <NavLink
                       key={item.path}
-                      to={item.path}
+                      to={targetPath}
                       end={item.path === ""}
                       onClick={() => setOpen(false)}
                       className={({ isActive }) => `
@@ -341,13 +344,13 @@ function AdminSidebar({ open, setOpen }) {
 
 function AdminHeader({ setOpen }) {
   const location = useLocation();
+  const pathSegments = location.pathname.split("/").filter(Boolean);
+  const currentPath = pathSegments[pathSegments.length - 1];
 
-  const currentPath = location.pathname
-    .split("/")
-    .filter(Boolean)
-    .pop();
-
-  const title = pageTitles[currentPath] || "Administration";
+  let title = pageTitles[currentPath] || "Administration";
+  if (pathSegments[1] === "students" && pathSegments[2]) {
+    title = "Student Details";
+  }
 
   return (
     <header className="sticky top-0 z-30 flex h-[70px] items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur-md sm:px-6 lg:px-8">
