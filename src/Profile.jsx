@@ -30,6 +30,7 @@ const emptyProfile = {
   college: "",
   course: "",
   year: "",
+  enrollment_type: "",
   enrollment: "",
   domain: "",
   batch: "",
@@ -51,6 +52,7 @@ const STUDENT_FILLABLE_FIELDS = [
   "college",
   "course",
   "year",
+  "enrollment_type",
   "enrollment",
   "bio"
 ];
@@ -63,6 +65,22 @@ function isEmpty(value) {
   return !value || !value.toString().trim();
 }
 
+function normalizeEnrollmentType(value) {
+  const clean = String(value || "").trim().toLowerCase();
+  if (!clean) return "";
+  if (["non-regular", "non regular", "non_regular", "private"].includes(clean)) {
+    return "non-regular";
+  }
+  return "regular";
+}
+
+function formatEnrollmentType(value) {
+  const norm = normalizeEnrollmentType(value);
+  if (norm === "non-regular") return "Non-Regular";
+  if (norm === "regular") return "Regular";
+  return "";
+}
+
 function normalizeProfile(data) {
   const p = data?.profile || data?.student || data?.data || data || {};
   return {
@@ -73,6 +91,8 @@ function normalizeProfile(data) {
     phone: p.phone || p.mobile || p.phone_number || "",
     college: p.college || p.college_name || "",
     course: p.course || p.degree || "",
+    year: p.year || p.year_semester || "",
+    enrollment_type: normalizeEnrollmentType(p.enrollment_type),
     domain: p.domain || p.internship_domain || "",
     enrollment: p.enrollment || p.enrollment_number || p.roll_number || "",
     start_date: p.start_date || p.internship_start || "",
@@ -139,11 +159,15 @@ function Field({
               className="w-full bg-transparent py-2 text-sm text-slate-800 outline-none"
             >
               <option value="">Select {label}</option>
-              {options.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
+              {options.map((option) => {
+                const optValue = typeof option === "object" ? option.value : option;
+                const optLabel = typeof option === "object" ? option.label : option;
+                return (
+                  <option key={optValue} value={optValue}>
+                    {optLabel}
+                  </option>
+                );
+              })}
             </select>
           ) : (
             <input
@@ -510,6 +534,19 @@ export default function Profile() {
               icon={CalendarDays}
               canFill={canStudentFill("year")}
               onChange={handleChange}
+            />
+            <Field
+              label="Enrollment Type"
+              name="enrollment_type"
+              value={form.enrollment_type}
+              displayValue={formatEnrollmentType(profile.enrollment_type)}
+              icon={GraduationCap}
+              canFill={canStudentFill("enrollment_type")}
+              onChange={handleChange}
+              options={[
+                { value: "regular", label: "Regular" },
+                { value: "non-regular", label: "Non-Regular" }
+              ]}
             />
             <Field
               label="Enrollment / Roll Number"

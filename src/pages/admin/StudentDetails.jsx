@@ -121,6 +121,20 @@ function getBatchProgramId(batch) {
   );
 }
 
+function normalizeEnrollmentType(value) {
+  const clean = String(value || "").trim().toLowerCase();
+  if (["non-regular", "non regular", "non_regular", "private"].includes(clean)) {
+    return "non-regular";
+  }
+  return "regular";
+}
+
+function formatEnrollmentType(value) {
+  return normalizeEnrollmentType(value) === "non-regular"
+    ? "Non-Regular"
+    : "Regular";
+}
+
 async function uploadImageToServer(file) {
   const formData = new FormData();
   formData.append("image", file);
@@ -187,10 +201,11 @@ function normalizeStudent(data) {
 
     email: data.email || "",
 
-    phone: data.phone || data.mobile || "",
+    phone: data.phone || data.mobile || data.mobile_number || "",
 
     enrollment_id:
       data.enrollment_id ||
+      data.enrollment_number ||
       data.enrollment ||
       data.registration_number ||
       "",
@@ -199,6 +214,8 @@ function normalizeStudent(data) {
       data.roll_number ||
       data.roll_no ||
       "",
+
+    enrollment_type: normalizeEnrollmentType(data.enrollment_type),
 
     college:
       data.college ||
@@ -250,6 +267,7 @@ function normalizeStudent(data) {
     profile_photo:
       data.profile_photo ||
       data.profile_image ||
+      data.photo_url ||
       data.photo ||
       data.avatar ||
       "",
@@ -273,6 +291,7 @@ function normalizeStudent(data) {
       data.required_hours ||
       data.total_required_hours ||
       data.internship_hours ||
+      data.hours ||
       120
     ),
 
@@ -335,7 +354,7 @@ function Status({ value }) {
 function Avatar({ student, size = "lg" }) {
   const dimensions =
     size === "lg"
-      ? "h-16 w-16 text-xl"
+      ? "h-20 w-20 text-2xl sm:h-24 sm:w-24"
       : "h-10 w-10 text-sm";
 
   const initials = String(student.full_name || "Student")
@@ -812,6 +831,7 @@ function EditStudentModal({
       phone: student.phone || "",
       enrollment_id: student.enrollment_id || "",
       roll_number: student.roll_number || "",
+      enrollment_type: normalizeEnrollmentType(student.enrollment_type),
       college: student.college || "",
       college_logo: student.college_logo || "",
       profile_photo: student.profile_photo || "",
@@ -989,6 +1009,7 @@ function EditStudentModal({
     try {
       await onSave({
         ...form,
+        enrollment_type: normalizeEnrollmentType(form.enrollment_type),
         program_id: form.program_id,
         batch_id: form.batch_id,
         internship_program: getItemName(selectedProgram),
@@ -1052,6 +1073,23 @@ function EditStudentModal({
                   />
                 </div>
               ))}
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-600">
+                  Enrollment Type
+                </label>
+
+                <select
+                  value={form.enrollment_type || "regular"}
+                  onChange={(event) =>
+                    change("enrollment_type", event.target.value)
+                  }
+                  className={fieldClass}
+                >
+                  <option value="regular">Regular</option>
+                  <option value="non-regular">Non-Regular</option>
+                </select>
+              </div>
 
               <div className="sm:col-span-2">
                 <label className="mb-1.5 block text-xs font-semibold text-slate-600">
@@ -1662,6 +1700,12 @@ function Overview({ student, sectionData, onVerifyPayment }) {
             />
 
             <InfoItem
+              icon={GraduationCap}
+              label="Enrollment Type"
+              value={formatEnrollmentType(student.enrollment_type)}
+            />
+
+            <InfoItem
               icon={CalendarDays}
               label="Joined"
               value={formatDate(student.created_at)}
@@ -2202,19 +2246,27 @@ export default function StudentDetails() {
         full_name: form.full_name,
         email: form.email,
         phone: form.phone,
+        mobile_number: form.phone,
         enrollment_id: form.enrollment_id,
+        enrollment_number: form.enrollment_id,
         roll_number: form.roll_number,
+        enrollment_type: normalizeEnrollmentType(form.enrollment_type),
         college: form.college,
+        college_name: form.college,
         college_logo: form.college_logo,
         university_logo: form.college_logo,
         profile_photo: form.profile_photo,
         profile_image: form.profile_photo,
+        photo_url: form.profile_photo,
         avatar: form.profile_photo,
         department: form.department,
+        course: form.department,
         program_id: form.program_id,
         batch_id: form.batch_id,
         internship_program: form.internship_program,
+        domain: form.internship_program,
         batch_name: form.batch_name,
+        batch: form.batch_name,
         status: form.status,
         payment_status: form.payment_status,
         payment_complete: form.payment_complete
@@ -2255,6 +2307,7 @@ export default function StudentDetails() {
       await apiPut(`/admin/students/${studentId}`, {
         profile_photo: photoUrl,
         profile_image: photoUrl,
+        photo_url: photoUrl,
         avatar: photoUrl,
         photo: photoUrl
       });
@@ -2388,11 +2441,11 @@ export default function StudentDetails() {
         <div className="h-24 bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 sm:h-32" />
 
         <div className="px-4 pb-5 sm:px-6">
-          <div className="-mt-10 flex flex-col gap-4 sm:-mt-12 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
 
-            <div className="flex items-end gap-3 sm:gap-4">
-              <div className="relative shrink-0">
-                <div className="rounded-2xl border-4 border-white shadow-sm">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
+              <div className="relative -mt-10 w-fit shrink-0 sm:-mt-12">
+                <div className="rounded-2xl border-4 border-white bg-white shadow-sm">
                   <Avatar student={student} size="lg" />
                 </div>
 
@@ -2406,16 +2459,16 @@ export default function StudentDetails() {
                 </button>
               </div>
 
-              <div className="min-w-0 pb-1">
+              <div className="min-w-0 pt-1 sm:pt-3">
                 <h1 className="text-lg font-bold text-slate-900 sm:text-2xl">
                   {student.full_name}
                 </h1>
 
-                <p className="mt-1 truncate text-xs text-slate-500 sm:text-sm">
+                <p className="mt-0.5 truncate text-xs text-slate-500 sm:text-sm">
                   {student.email}
                 </p>
 
-                <div className="mt-2 flex flex-wrap items-center gap-2">
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
                   <Status value={student.status} />
 
                   <Status
@@ -2425,6 +2478,10 @@ export default function StudentDetails() {
                         : `Payment: ${student.payment_status || "Pending"}`
                     }
                   />
+
+                  <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700">
+                    {formatEnrollmentType(student.enrollment_type)}
+                  </span>
 
                   {student.enrollment_id && (
                     <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600">
@@ -2441,7 +2498,7 @@ export default function StudentDetails() {
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2 sm:pb-1">
+            <div className="flex flex-wrap gap-2 sm:pt-3">
               <button
                 onClick={() => setPaymentOpen(true)}
                 className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${

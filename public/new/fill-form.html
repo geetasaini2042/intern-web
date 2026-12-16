@@ -247,6 +247,14 @@ footer{padding:25px 10px;text-align:center;color:#718096;font-size:11px}footer s
               <select id="year_semester" name="year_semester" required data-ph="e.g. First Year / Semester I"><option value="">Select year / semester</option></select>
             </div>
             <div class="field">
+              <label for="enrollment_type">Enrollment type <span class="req">*</span></label>
+              <select id="enrollment_type" name="enrollment_type" required data-ph="Select enrollment type">
+                <option value="">Select enrollment type</option>
+                <option value="regular">Regular</option>
+                <option value="non-regular">Non-Regular</option>
+              </select>
+            </div>
+            <div class="field">
               <label for="roll_number">Roll number <span class="req">*</span></label>
               <input id="roll_number" name="roll_number" required maxlength="100" placeholder="Enter roll number">
             </div>
@@ -254,7 +262,7 @@ footer{padding:25px 10px;text-align:center;color:#718096;font-size:11px}footer s
               <label for="enrollment_number">Enrollment number <span class="req">*</span></label>
               <input id="enrollment_number" name="enrollment_number" required maxlength="100" placeholder="Enter enrollment number">
             </div>
-            <div class="field">
+            <div class="field full">
               <label for="domain">Internship Program / Domain <span class="req">*</span></label>
               <select id="domain" name="domain" required data-ph="Select Internship Program"><option value="">Select internship program</option></select>
               <span class="hint">Programs are loaded directly from Singodiya Technologies active catalog.</span>
@@ -402,6 +410,7 @@ const fieldNames = [
   "college_name",
   "course",
   "year_semester",
+  "enrollment_type",
   "roll_number",
   "enrollment_number",
   "domain",
@@ -419,6 +428,7 @@ const FIELD_LABELS = {
   college_name: "College / Institution",
   course: "Course / Programme",
   year_semester: "Current Year / Semester",
+  enrollment_type: "Enrollment Type",
   roll_number: "Roll Number",
   enrollment_number: "Enrollment Number",
   program_id: "Program ID",
@@ -737,7 +747,15 @@ async function initDropdowns() {
 
 function setFieldValue(el, value) {
   if (!el) return;
-  const v = String(value ?? "");
+  let v = String(value ?? "");
+  if (el.id === "enrollment_type" && v) {
+    const norm = v.trim().toLowerCase();
+    if (["non-regular", "non regular", "non_regular", "private"].includes(norm)) {
+      v = "non-regular";
+    } else if (norm === "regular") {
+      v = "regular";
+    }
+  }
   if (el.tagName === "SELECT" && v && ![...el.options].some(o => o.value === v)) {
     el.add(new Option(v, v));
   }
@@ -848,6 +866,15 @@ function setFormMode() {
 // =====================================================
 // UNDER REVIEW & REQUESTED CHANGES SUMMARY BOX
 // =====================================================
+function formatDiffValue(key, val) {
+  if (!val) return "Empty";
+  if (key.endsWith("_url")) return "New File Uploaded";
+  if (key === "enrollment_type") {
+    return String(val).toLowerCase() === "non-regular" ? "Non-Regular" : "Regular";
+  }
+  return String(val);
+}
+
 function renderReviewSummary(latestRequest) {
   const card = $("reviewSummaryCard");
   const titleEl = $("reviewSummaryTitle");
@@ -908,7 +935,7 @@ function renderReviewSummary(latestRequest) {
 
       const oldSpan = document.createElement("span");
       oldSpan.className = "diff-old";
-      oldSpan.textContent = oldData[key] ? String(oldData[key]) : "Empty";
+      oldSpan.textContent = formatDiffValue(key, oldData[key]);
 
       const arrow = document.createElement("i");
       arrow.className = "fa-solid fa-arrow-right";
@@ -916,7 +943,7 @@ function renderReviewSummary(latestRequest) {
 
       const newSpan = document.createElement("span");
       newSpan.className = "diff-new";
-      newSpan.textContent = key.endsWith("_url") ? "New File Uploaded" : String(newData[key]);
+      newSpan.textContent = formatDiffValue(key, newData[key]);
 
       vals.append(oldSpan, arrow, newSpan);
       item.append(lbl, vals);
@@ -952,6 +979,7 @@ function appendStudentMeta(form) {
   form.append("college_name_form", $("college_name").value.trim());
   form.append("course_form", $("course").value.trim());
   form.append("year_semester_form", $("year_semester").value.trim());
+  form.append("enrollment_type_form", $("enrollment_type").value.trim());
   form.append("roll_number_form", $("roll_number").value.trim());
   form.append("enrollment_number_form", $("enrollment_number").value.trim());
 }

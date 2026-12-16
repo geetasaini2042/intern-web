@@ -4,6 +4,7 @@ import {
   apiGet,
   apiPost,
   apiPut,
+  apiDelete,
   BASE_API
 } from "../../lib/api";
 
@@ -29,7 +30,10 @@ import {
   AlertCircle,
   CheckCircle2,
   Upload,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Trash2,
+  BadgeCheck,
+  Clock
 } from "lucide-react";
 
 const INITIAL_FORM = {
@@ -38,12 +42,14 @@ const INITIAL_FORM = {
   phone: "",
   enrollment_id: "",
   roll_number: "",
+  enrollment_type: "regular",
   college: "",
   college_logo: "",
   department: "",
   program_id: "",
   batch_id: "",
-  status: "active"
+  status: "active",
+  payment_status: "pending"
 };
 
 const STATUS_CONFIG = {
@@ -66,6 +72,39 @@ const STATUS_CONFIG = {
   pending: {
     label: "Pending",
     className: "bg-amber-50 text-amber-700 ring-amber-600/20"
+  }
+};
+
+const PAYMENT_CONFIG = {
+  paid: {
+    label: "Paid",
+    verified: true,
+    className: "bg-emerald-50 text-emerald-700 ring-emerald-600/20"
+  },
+  completed: {
+    label: "Paid",
+    verified: true,
+    className: "bg-emerald-50 text-emerald-700 ring-emerald-600/20"
+  },
+  free: {
+    label: "Free",
+    verified: true,
+    className: "bg-blue-50 text-blue-700 ring-blue-600/20"
+  },
+  partial: {
+    label: "Partial",
+    verified: false,
+    className: "bg-amber-50 text-amber-700 ring-amber-600/20"
+  },
+  refunded: {
+    label: "Refunded",
+    verified: false,
+    className: "bg-purple-50 text-purple-700 ring-purple-600/20"
+  },
+  pending: {
+    label: "Pending",
+    verified: false,
+    className: "bg-rose-50 text-rose-700 ring-rose-600/20"
   }
 };
 
@@ -116,7 +155,30 @@ function getBatchProgramId(batch) {
   );
 }
 
+function normalizeEnrollmentType(value) {
+  const clean = String(value || "").trim().toLowerCase();
+  if (["non-regular", "non regular", "non_regular", "private"].includes(clean)) {
+    return "non-regular";
+  }
+  return "regular";
+}
+
+function isPaymentVerified(student) {
+  const raw = String(student?.payment_status || "").toLowerCase().trim();
+  return (
+    student?.payment_complete === true ||
+    ["paid", "completed", "success", "successful", "free"].includes(raw)
+  );
+}
+
 function normalizeStudent(student) {
+  const rawPay = String(student.payment_status || "").toLowerCase().trim();
+  const normalizedPayStatus = rawPay
+    ? rawPay
+    : student.payment_complete
+    ? "paid"
+    : "pending";
+
   return {
     ...student,
     id:
@@ -132,9 +194,10 @@ function normalizeStudent(student) {
       student.username ||
       "Unnamed Student",
     email: student.email || student.student_email || "",
-    phone: student.phone || student.mobile || student.phone_number || "",
+    phone: student.phone || student.mobile || student.mobile_number || "",
     enrollment_id:
       student.enrollment_id ||
+      student.enrollment_number ||
       student.enrollment ||
       student.registration_number ||
       "",
@@ -142,6 +205,7 @@ function normalizeStudent(student) {
       student.roll_number ||
       student.roll_no ||
       "",
+    enrollment_type: normalizeEnrollmentType(student.enrollment_type),
     college:
       student.college ||
       student.college_name ||
@@ -182,6 +246,11 @@ function normalizeStudent(student) {
       "",
     status: String(student.status || student.account_status || "active")
       .toLowerCase(),
+    payment_status: normalizedPayStatus,
+    payment_complete: Boolean(
+      student.payment_complete ||
+      ["paid", "completed", "success", "successful", "free"].includes(normalizedPayStatus)
+    ),
     created_at:
       student.created_at ||
       student.joined_at ||
@@ -190,6 +259,7 @@ function normalizeStudent(student) {
     profile_photo:
       student.profile_photo ||
       student.profile_image ||
+      student.photo_url ||
       student.photo ||
       student.avatar ||
       ""
@@ -241,6 +311,23 @@ function StatusBadge({ status }) {
   );
 }
 
+function PaymentBadge({ student }) {
+  const verified = isPaymentVerified(student);
+  const raw = String(student?.payment_status || "pending").toLowerCase();
+  const config =
+    PAYMENT_CONFIG[raw] ||
+    (verified ? PAYMENT_CONFIG.paid : PAYMENT_CONFIG.pending);
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset ${config.className}`}
+    >
+      {verified ? <BadgeCheck size={12} /> : <Clock size={11} />}
+      {config.label}
+    </span>
+  );
+}
+
 function StatCard({ title, value, subtitle, icon: Icon, color }) {
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
@@ -287,12 +374,14 @@ function StudentModal({
             phone: student.phone || "",
             enrollment_id: student.enrollment_id || "",
             roll_number: student.roll_number || "",
+            enrollment_type: normalizeEnrollmentType(student.enrollment_type),
             college: student.college || "",
             college_logo: student.college_logo || "",
             department: student.department || "",
             program_id: student.program_id || "",
             batch_id: student.batch_id || "",
-            status: student.status || "active"
+            status: student.status || "active",
+            payment_status: student.payment_status || "pending"
           }
         : INITIAL_FORM
     );
@@ -466,23 +555,33 @@ function StudentModal({
       return;
     }
 
+    const payStatus = String(form.payment_status || "pending").toLowerCase();
+
     try {
       await onSave({
         full_name: form.full_name,
         email: form.email,
         phone: form.phone,
+        mobile_number: form.phone,
         enrollment_id: form.enrollment_id,
+        enrollment_number: form.enrollment_id,
         roll_number: form.roll_number,
+        enrollment_type: normalizeEnrollmentType(form.enrollment_type),
         college: form.college,
+        college_name: form.college,
         college_logo: form.college_logo,
         university_logo: form.college_logo,
         department: form.department,
+        course: form.department,
         program_id: form.program_id,
         batch_id: form.batch_id,
         internship_program: getItemName(selectedProgram),
+        domain: getItemName(selectedProgram),
         batch: getItemName(selectedBatch),
         batch_name: getItemName(selectedBatch),
-        status: form.status
+        status: form.status,
+        payment_status: payStatus,
+        payment_complete: ["paid", "free", "completed"].includes(payStatus)
       });
     } catch (err) {
       setError(err?.message || "Unable to save student.");
@@ -550,6 +649,18 @@ function StudentModal({
                   />
                 </div>
               ))}
+
+              <div>
+                <label className={labelClass}>Enrollment Type</label>
+                <select
+                  className={inputClass}
+                  value={form.enrollment_type || "regular"}
+                  onChange={(e) => update("enrollment_type", e.target.value)}
+                >
+                  <option value="regular">Regular</option>
+                  <option value="non-regular">Non-Regular</option>
+                </select>
+              </div>
 
               <div className="sm:col-span-2">
                 <label className={labelClass}>
@@ -710,6 +821,21 @@ function StudentModal({
                   <option value="completed">Completed</option>
                 </select>
               </div>
+
+              <div>
+                <label className={labelClass}>Payment Status</label>
+                <select
+                  className={inputClass}
+                  value={form.payment_status || "pending"}
+                  onChange={(e) => update("payment_status", e.target.value)}
+                >
+                  <option value="paid">Paid (Verified)</option>
+                  <option value="free">Free / Exempted</option>
+                  <option value="partial">Partially Paid</option>
+                  <option value="pending">Pending</option>
+                  <option value="refunded">Refunded</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -842,7 +968,100 @@ function ResetPasswordModal({
   );
 }
 
-function ActionMenu({ student, onView, onEdit, onReset }) {
+function DeleteStudentModal({
+  student,
+  onClose,
+  onConfirm,
+  deleting
+}) {
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    setError("");
+  }, [student]);
+
+  if (!student) return null;
+
+  const handleConfirm = async () => {
+    setError("");
+    try {
+      await onConfirm(student);
+    } catch (err) {
+      setError(err?.message || "Failed to delete student.");
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
+        <div className="flex items-start gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600">
+            <Trash2 size={20} />
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg font-bold text-slate-900">
+              Delete Student
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Are you sure you want to delete{" "}
+              <span className="font-semibold text-slate-900">
+                {student.full_name}
+              </span>
+              ?
+            </p>
+            <p className="mt-1.5 text-xs text-slate-500">
+              This will permanently remove the student record
+              {student.email ? ` (${student.email})` : ""}. This action cannot be undone.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={deleting}
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {error && (
+          <div className="mt-4 rounded-xl bg-red-50 p-3 text-xs text-red-700">
+            {error}
+          </div>
+        )}
+
+        <div className="mt-6 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={deleting}
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+          >
+            Cancel
+          </button>
+
+          <button
+            type="button"
+            onClick={handleConfirm}
+            disabled={deleting}
+            className="flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+          >
+            {deleting ? (
+              <Loader2 size={15} className="animate-spin" />
+            ) : (
+              <Trash2 size={15} />
+            )}
+            {deleting ? "Deleting..." : "Delete Student"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ActionMenu({ student, onView, onEdit, onReset, onDelete }) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -894,6 +1113,19 @@ function ActionMenu({ student, onView, onEdit, onReset }) {
               <KeyRound size={15} />
               Reset Password
             </button>
+
+            <div className="my-1 border-t border-slate-100" />
+
+            <button
+              onClick={() => {
+                setOpen(false);
+                onDelete(student);
+              }}
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50"
+            >
+              <Trash2 size={15} />
+              Delete Student
+            </button>
           </div>
         </>
       )}
@@ -910,7 +1142,8 @@ export default function Students() {
   const [loadError, setLoadError] = useState("");
 
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("active");
+  const [paymentFilter, setPaymentFilter] = useState("all");
   const [programFilter, setProgramFilter] = useState("all");
   const [batchFilter, setBatchFilter] = useState("all");
 
@@ -923,6 +1156,9 @@ export default function Students() {
 
   const [resetStudent, setResetStudent] = useState(null);
   const [resetSaving, setResetSaving] = useState(false);
+
+  const [deleteStudent, setDeleteStudent] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [toast, setToast] = useState("");
 
@@ -994,6 +1230,12 @@ export default function Students() {
         statusFilter === "all" ||
         student.status === statusFilter;
 
+      const verified = isPaymentVerified(student);
+      const matchesPayment =
+        paymentFilter === "all" ||
+        (paymentFilter === "verified" && verified) ||
+        (paymentFilter === "unpaid" && !verified);
+
       const matchesProgram =
         programFilter === "all" ||
         student.internship_program === programFilter;
@@ -1005,6 +1247,7 @@ export default function Students() {
       return (
         matchesSearch &&
         matchesStatus &&
+        matchesPayment &&
         matchesProgram &&
         matchesBatch
       );
@@ -1013,6 +1256,7 @@ export default function Students() {
     students,
     search,
     statusFilter,
+    paymentFilter,
     programFilter,
     batchFilter
   ]);
@@ -1031,7 +1275,7 @@ export default function Students() {
 
   useEffect(() => {
     setPage(1);
-  }, [search, statusFilter, programFilter, batchFilter]);
+  }, [search, statusFilter, paymentFilter, programFilter, batchFilter]);
 
   const stats = useMemo(() => {
     const active = students.filter(
@@ -1110,6 +1354,24 @@ export default function Students() {
     }
   };
 
+  const handleDeleteStudent = async (targetStudent) => {
+    if (!targetStudent?.id) return;
+
+    setDeleting(true);
+
+    try {
+      await apiDelete(`/admin/students/${targetStudent.id}`);
+      setStudents((prev) => prev.filter((item) => item.id !== targetStudent.id));
+      setDeleteStudent(null);
+      showToast(`${targetStudent.full_name} deleted successfully.`);
+    } catch (error) {
+      console.error("Student deletion failed:", error);
+      throw error;
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const openEdit = (student) => {
     setEditingStudent(student);
     setModalOpen(true);
@@ -1127,10 +1389,12 @@ export default function Students() {
       "Phone",
       "Enrollment No.",
       "Roll Number",
+      "Enrollment Type",
       "College",
       "Department",
       "Program",
       "Batch",
+      "Payment Status",
       "Status"
     ];
 
@@ -1140,10 +1404,12 @@ export default function Students() {
       student.phone,
       student.enrollment_id,
       student.roll_number,
+      student.enrollment_type,
       student.college,
       student.department,
       student.internship_program,
       student.batch,
+      student.payment_status,
       student.status
     ]);
 
@@ -1264,14 +1530,24 @@ export default function Students() {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="min-w-[125px] rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-600 outline-none focus:border-blue-500"
+                className="min-w-[130px] rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-600 outline-none focus:border-blue-500"
               >
+                <option value="active">Active Only</option>
                 <option value="all">All Status</option>
-                <option value="active">Active</option>
                 <option value="inactive">Inactive</option>
                 <option value="suspended">Suspended</option>
                 <option value="completed">Completed</option>
                 <option value="pending">Pending</option>
+              </select>
+
+              <select
+                value={paymentFilter}
+                onChange={(e) => setPaymentFilter(e.target.value)}
+                className="min-w-[140px] rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-600 outline-none focus:border-blue-500"
+              >
+                <option value="all">All Payments</option>
+                <option value="verified">Paid / Verified</option>
+                <option value="unpaid">Unpaid / Pending</option>
               </select>
 
               <select
@@ -1321,19 +1597,21 @@ export default function Students() {
             </p>
 
             {(search ||
-              statusFilter !== "all" ||
+              statusFilter !== "active" ||
+              paymentFilter !== "all" ||
               programFilter !== "all" ||
               batchFilter !== "all") && (
               <button
                 onClick={() => {
                   setSearch("");
-                  setStatusFilter("all");
+                  setStatusFilter("active");
+                  setPaymentFilter("all");
                   setProgramFilter("all");
                   setBatchFilter("all");
                 }}
                 className="text-xs font-medium text-blue-600 hover:underline"
               >
-                Clear filters
+                Reset filters
               </button>
             )}
           </div>
@@ -1366,7 +1644,7 @@ export default function Students() {
         ) : (
           <>
             <div className="hidden overflow-x-auto lg:block">
-              <table className="w-full min-w-[950px]">
+              <table className="w-full min-w-[1040px]">
                 <thead>
                   <tr className="border-b border-slate-100 bg-slate-50/70">
                     <th className="px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -1383,6 +1661,10 @@ export default function Students() {
 
                     <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                       College
+                    </th>
+
+                    <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      Payment
                     </th>
 
                     <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -1462,6 +1744,10 @@ export default function Students() {
                       </td>
 
                       <td className="px-4 py-4">
+                        <PaymentBadge student={student} />
+                      </td>
+
+                      <td className="px-4 py-4">
                         <StatusBadge status={student.status} />
                       </td>
 
@@ -1485,6 +1771,14 @@ export default function Students() {
                             <Edit size={16} />
                           </button>
 
+                          <button
+                            onClick={() => setDeleteStudent(student)}
+                            className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-600"
+                            title="Delete student"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+
                           <ActionMenu
                             student={student}
                             onView={(s) =>
@@ -1492,6 +1786,7 @@ export default function Students() {
                             }
                             onEdit={openEdit}
                             onReset={setResetStudent}
+                            onDelete={setDeleteStudent}
                           />
                         </div>
                       </td>
@@ -1526,11 +1821,13 @@ export default function Students() {
                           }
                           onEdit={openEdit}
                           onReset={setResetStudent}
+                          onDelete={setDeleteStudent}
                         />
                       </div>
 
-                      <div className="mt-2">
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
                         <StatusBadge status={student.status} />
+                        <PaymentBadge student={student} />
                       </div>
                     </div>
                   </div>
@@ -1590,6 +1887,14 @@ export default function Students() {
                     >
                       <Edit size={15} />
                       Edit
+                    </button>
+
+                    <button
+                      onClick={() => setDeleteStudent(student)}
+                      className="flex items-center justify-center rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-semibold text-red-600"
+                      title="Delete student"
+                    >
+                      <Trash2 size={15} />
                     </button>
                   </div>
                 </div>
@@ -1684,6 +1989,15 @@ export default function Students() {
           onClose={() => setResetStudent(null)}
           onReset={handleResetPassword}
           saving={resetSaving}
+        />
+      )}
+
+      {deleteStudent && (
+        <DeleteStudentModal
+          student={deleteStudent}
+          onClose={() => setDeleteStudent(null)}
+          onConfirm={handleDeleteStudent}
+          deleting={deleting}
         />
       )}
     </div>
